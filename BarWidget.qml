@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Ui
 import qs.Commons
+import qs.Commons as Commons
 
 BarWidget {
   id: root
@@ -45,18 +46,18 @@ BarWidget {
   property var themePalette: ({})
   FileView { id: barThemeColors; path: Color.currentThemePath + "/colors.toml"; watchChanges: true; printErrors: false; onLoaded: root.loadThemePalette(text()); onFileChanged: reload() }
   Connections {
-    target: Color
+    target: Commons.Color
     function onShellValuesChanged() { barThemeColors.reload() }
   }
   property string binPath: Qt.resolvedUrl("bin/mailbox.js").toString().replace("file://", "")
 
   function loadThemePalette(raw) { var palette = {}; var lines = String(raw || "").split("\n"); for (var i = 0; i < lines.length; i++) { var match = lines[i].match(/^\s*(red|yellow|orange|green|cyan|blue|magenta|brown)\s*=\s*["']?(#[0-9A-Fa-f]{6})/); if (match) palette[match[1]] = match[2]; } root.themePalette = palette }
   function badgeColor(role) {
-    if (root.themePalette[role]) return Color.flatColor(root.themePalette[role], Color.accent)
-    if (role === "urgent") return Color.urgent
-    if (role === "foreground") return Color.foreground
-    if (role === "muted") return Color.muted
-    return Color.accent
+    if (root.themePalette[role]) return Color.flatColor(root.themePalette[role], Commons.Color.accent)
+    if (role === "urgent") return Commons.Color.urgent
+    if (role === "foreground") return Commons.Color.foreground
+    if (role === "muted") return Commons.Color.muted
+    return Commons.Color.accent
   }
 
   readonly property bool opened: panelLoader.item ? panelLoader.item.opened === true : false
@@ -218,8 +219,8 @@ BarWidget {
     text: root.label()
     fontSize: Style.font.caption
     fontFamily: Style.font.family
-    foreground: root.displayedAccount ? root.badgeColor(root.displayedAccount.color) : Color.foreground
-    activeColor: root.displayedAccount ? root.badgeColor(root.displayedAccount.color) : Color.accent
+    foreground: root.displayedAccount ? root.badgeColor(root.displayedAccount.color) : Commons.Color.foreground
+    activeColor: root.displayedAccount ? root.badgeColor(root.displayedAccount.color) : Commons.Color.accent
     active: root.totalUnread > 0
     tooltipText: (root.bridgeNeedsUpdate ? root.t("Enable or reload Mailbox Local Bridge in chrome://extensions.") : root.displayedAccount ? root.tf("accountUnreadTooltip", [root.displayedAccount.email, root.displayedAccount.unread]) : root.t("gmailUnreadInbox")) + (root.receptionNeedsAttention && panelLoader.item ? "\n" + panelLoader.item.receptionWarnings() : "")
     onPressed: function(buttonPressed) {

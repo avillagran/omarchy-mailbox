@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Ui
 import qs.Commons
+import qs.Commons as Commons
 
 // Guided Chrome connection. Google Chrome accepts this extension only from its
 // own Extensions page, so this window walks through the three clicks and ticks
@@ -64,9 +65,9 @@ Item {
     width: parent ? parent.width : 0
     height: cardColumn.implicitHeight + Style.space(20)
     radius: Style.cornerRadius
-    color: card.current ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.14) : "transparent"
+    color: card.current ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.14) : "transparent"
     border.width: 1
-    border.color: card.current ? Color.accent : Qt.rgba(Color.muted.r, Color.muted.g, Color.muted.b, 0.4)
+    border.color: card.current ? Commons.Color.accent : Qt.rgba(Commons.Color.muted.r, Commons.Color.muted.g, Commons.Color.muted.b, 0.4)
     opacity: card.done || card.current ? 1 : 0.6
     Behavior on color { ColorAnimation { duration: 160 } }
 
@@ -76,17 +77,17 @@ Item {
       spacing: Style.space(10)
       Rectangle {
         width: Style.space(26); height: width; radius: width / 2
-        color: card.done ? Color.accent : "transparent"
+        color: card.done ? Commons.Color.accent : "transparent"
         border.width: card.done ? 0 : 1
-        border.color: card.current ? Color.accent : Color.muted
-        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: card.done ? "󰄬" : String(card.number); color: card.done ? Color.background : Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
+        border.color: card.current ? Commons.Color.accent : Commons.Color.muted
+        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: card.done ? "󰄬" : String(card.number); color: card.done ? Commons.Color.background : Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
       }
       Column {
         id: cardColumn
         width: parent.width - Style.space(36)
         spacing: Style.space(6)
-        Text { textFormat: Text.PlainText; width: parent.width; text: card.title; color: Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true; wrapMode: Text.WordWrap }
-        Text { textFormat: Text.PlainText; width: parent.width; visible: text.length > 0; text: card.detail; color: Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+        Text { textFormat: Text.PlainText; width: parent.width; text: card.title; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true; wrapMode: Text.WordWrap }
+        Text { textFormat: Text.PlainText; width: parent.width; visible: text.length > 0; text: card.detail; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
         Flow { id: actionFlow; width: parent.width; spacing: Style.space(8); visible: children.length > 0 }
       }
     }
@@ -97,7 +98,7 @@ Item {
     visible: false
     title: "Mailbox · Google Chrome"
     // Opaque: themes may give popups an alpha that lets windows show through.
-    color: Qt.rgba(Color.popups.background.r, Color.popups.background.g, Color.popups.background.b, 1)
+    color: Qt.rgba(Commons.Color.popups.background.r, Commons.Color.popups.background.g, Commons.Color.popups.background.b, 1)
     implicitWidth: 460
     implicitHeight: content.implicitHeight + 48
     minimumSize: Qt.size(400, 420)
@@ -117,10 +118,10 @@ Item {
         width: parent.width
         height: headerTitle.implicitHeight + Style.space(12)
         radius: Style.cornerRadius
-        color: headerArea.containsMouse || headerArea.pressed ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.10) : "transparent"
+        color: headerArea.containsMouse || headerArea.pressed ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.10) : "transparent"
         Behavior on color { ColorAnimation { duration: 120 } }
-        Text { textFormat: Text.PlainText; id: headerTitle; anchors.left: parent.left; anchors.right: headerGrip.left; anchors.verticalCenter: parent.verticalCenter; text: "󰊯  " + root.t("Connect Google Chrome"); color: Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.heading; font.bold: true; elide: Text.ElideRight }
-        Text { textFormat: Text.PlainText; id: headerGrip; anchors.right: parent.right; anchors.rightMargin: Style.space(4); anchors.verticalCenter: parent.verticalCenter; text: "󰇙󰇙"; color: Color.muted; opacity: headerArea.containsMouse ? 1 : 0.5; font.family: Style.font.family; font.pixelSize: Style.font.body }
+        Text { textFormat: Text.PlainText; id: headerTitle; anchors.left: parent.left; anchors.right: headerGrip.left; anchors.verticalCenter: parent.verticalCenter; text: "󰊯  " + root.t("Connect Google Chrome"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.heading; font.bold: true; elide: Text.ElideRight }
+        Text { textFormat: Text.PlainText; id: headerGrip; anchors.right: parent.right; anchors.rightMargin: Style.space(4); anchors.verticalCenter: parent.verticalCenter; text: "󰇙󰇙"; color: Commons.Color.muted; opacity: headerArea.containsMouse ? 1 : 0.5; font.family: Style.font.family; font.pixelSize: Style.font.body }
         MouseArea {
           id: headerArea
           anchors.fill: parent
@@ -129,7 +130,7 @@ Item {
           onPressed: window.startSystemMove()
         }
       }
-      Text { textFormat: Text.PlainText; width: parent.width; text: root.t("Chrome only accepts this extension from its own Extensions page. No password is needed, and each step is ticked off when Chrome reports it."); color: Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+      Text { textFormat: Text.PlainText; width: parent.width; text: root.t("Chrome only accepts this extension from its own Extensions page. No password is needed, and each step is ticked off when Chrome reports it."); color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
 
       StepCard {
         number: 1
@@ -154,9 +155,9 @@ Item {
           id: dragTile
           width: Style.space(190); height: Style.space(40)
           radius: Style.cornerRadius
-          color: tileArea.containsMouse ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.28) : Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.16)
-          border.color: Color.accent
-          Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "󰉋  Mailbox Local Bridge"; color: Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
+          color: tileArea.containsMouse ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.28) : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
+          border.color: Commons.Color.accent
+          Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "󰉋  Mailbox Local Bridge"; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
           // The visible tile stays put; this proxy carries the native drag.
           Item {
             id: dragProxy
@@ -190,7 +191,7 @@ Item {
       Item {
         width: parent.width
         height: Style.space(36)
-        Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; visible: root.finished; text: "󰄬  " + root.t("Chrome is connected."); color: Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true }
+        Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; visible: root.finished; text: "󰄬  " + root.t("Chrome is connected."); color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true }
         Button { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: root.t("Close"); bordered: root.finished; onClicked: window.visible = false }
       }
     }
