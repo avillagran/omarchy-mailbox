@@ -26,7 +26,7 @@ Panel {
   property var themePalette: ({})
   FileView {
     id: panelThemeColors
-    path: Color.currentThemePath + "/colors.toml"
+    path: Commons.Color.currentThemePath + "/colors.toml"
     watchChanges: true
     printErrors: false
     onLoaded: root.loadThemePalette(text())
@@ -47,6 +47,9 @@ Panel {
   property var replyEmail: null
   property string replyState: ""
   property bool replyDirty: false
+  property string replyText: ""
+  readonly property bool replyOpening: draftOpenProc.running
+  signal replyFocusRequested()
   // Threads with a saved reply draft, keyed by account and thread id.
   property var draftKeys: ({})
   property string forceRefreshBin: Qt.resolvedUrl("bin/mailbox-force-refresh.js").toString().replace("file://", "")
@@ -77,11 +80,19 @@ Panel {
   property bool settingsMode: false
   property string selectedAccount: "__all__"
   property int selectedEmailIndex: 0
-  property int expandedEmailIndex: -1
-  // Space opens the selected message and keeps reading mode on while moving;
-  // Shift+Space opens every message at once.
-  property bool readingMode: false
-  property bool expandAll: false
+  // The message itself, not its position: new mail moves positions around, and
+  // the message being read must stay put.
+  property string selectedKey: ""
+  property var currentEmail: null
+  property string currentSignature: ""
+  // How Mailbox is shown: "compact" (list or message), "split" (both in the
+  // popup) or "window" (a window of its own). The choice is remembered.
+  property string viewMode: "compact"
+  readonly property var viewModes: ["compact", "split", "window"]
+  readonly property bool windowed: root.viewMode === "window"
+  // In a single pane, whether the message covers the list.
+  property bool readerOpen: false
+  property bool draftsOnly: false
   // Inbox 0 lists only messages not yet seen; the list empties as you read.
   property bool inboxZero: false
   // The browser extension block stays folded while everything is healthy and
@@ -92,6 +103,9 @@ Panel {
   property bool bridgeNeedsUpdate: false
   readonly property bool bridgeSectionOpen: !root.bridgeStatusKnown || !root.bridgeUpToDate || root.bridgeSectionExpanded
   property bool returnTriggered: false
+  readonly property color softText: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.8)
+  readonly property color lineColor: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.2)
+  readonly property color selectedFill: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
   function selectedEmail() { var rows = root.filteredEmails(); return rows.length && root.selectedEmailIndex >= 0 ? rows[root.selectedEmailIndex] : null }
   function t(key) { var msgid = root.msgids[key] || key; var selected = root.i18nCatalog[root.language] || {}; return selected[msgid] !== undefined ? selected[msgid] : msgid }
   property real nowMs: Date.now()
@@ -145,66 +159,80 @@ Panel {
     return JSON.stringify(request) + "\n"
   }
   function openReply() {
+    if (root.replyOpen) { root.replyFocusRequested(); return }
     var email = root.selectedEmail()
     if (!email || email.notification || !email.threadId) return
     root.replyGeneration++
     root.replyEmail = email
     root.replyState = ""
+    root.replyText = ""
     root.replyDirty = false
-    replyEditor.text = ""
-    replyEditor.resetHistory()
+    root.readerOpen = true
     root.replyOpen = true
     draftLoadProc.running = true
-    Qt.callLater(function() { replyEditor.forceActiveFocus() })
   }
   property int replyGeneration: 0
-  property var pasteContext: null
-  function pasteReply() {
-    if (!root.replyOpen || pasteReplyProc.running) return
-    root.pasteContext = { generation: root.replyGeneration, text: replyEditor.text, start: replyEditor.selectionStart, end: replyEditor.selectionEnd }
-    pasteReplyProc.running = true
-  }
-  Process {
-    id: pasteReplyProc
-    command: ["node", Qt.resolvedUrl("bin/mailbox-paste.js").toString().replace("file://", "")]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        var context = root.pasteContext
-        if (!context || !root.replyOpen || context.generation !== root.replyGeneration || context.text !== replyEditor.text) return
-        try {
-          var value = JSON.parse(text)
-          if (typeof value.text !== "string") return
-          replyEditor.select(context.start, context.end)
-          replyEditor.replaceSelection(value.text)
-        } catch (_) {}
-      }
-    }
+  function editReply(text) {
+    if (!root.replyOpen || text === root.replyText) return
+    root.replyText = text
+    root.replyDirty = true
+    draftSaveTimer.restart()
   }
   function saveReplyNow() { if (!root.replyOpen || !root.replyDirty) return; if (draftSaveProc.running) { draftSaveTimer.restart(); return } root.replyDirty = false; root.replyState = root.t("Saving draft…"); draftSaveProc.running = true }
-  function closeReply() { root.replyGeneration++; root.saveReplyNow(); root.replyOpen = false; Qt.callLater(function() { keyFront.forceActiveFocus() }) }
+  function closeReply() { root.replyGeneration++; root.saveReplyNow(); root.replyOpen = false; Qt.callLater(root.focusKeys) }
   function sendReplyToBrowser() { if (!root.replyOpen || draftOpenProc.running) return; root.replyDirty = false; root.replyState = root.t("Opening the reply…"); draftOpenProc.command = ["node", root.draftsBin, "open"].concat(root.browserFlag() ? [root.browserFlag()] : []); draftOpenProc.running = true }
-  function discardReply() { root.replyGeneration++; draftDiscardProc.running = true; root.replyDirty = false; replyEditor.text = ""; root.replyOpen = false; Qt.callLater(function() { keyFront.forceActiveFocus() }) }
+  function discardReply() { root.replyGeneration++; draftDiscardProc.running = true; root.replyDirty = false; root.replyText = ""; root.replyOpen = false; Qt.callLater(root.focusKeys) }
   function tf(key, values) { var result = root.t(key); for (var i = 0; i < values.length; i++) result = result.replace("%" + (i + 1), values[i]); return result }
-  function isExpanded(index, email) { return !!email && !email.notification && (root.expandAll || root.expandedEmailIndex === index) }
-  function moveEmail(delta) {
-    var rows = root.filteredEmails(); if (!rows.length) return
-    root.selectedEmailIndex = Math.max(0, Math.min(rows.length - 1, root.selectedEmailIndex + delta))
-    if (root.readingMode) root.expandedEmailIndex = root.selectedEmailIndex
+  function emailKey(email) { return email ? (email.account || "") + "\u0000" + (email.threadId || email.url || (email.from || "") + "\u0000" + (email.subject || "") + "\u0000" + (email.date || "")) : "" }
+  // Follows the selected message through every reread of the cache, and hands
+  // the reader a new object only when that message really changed.
+  function syncSelection() {
+    var rows = root.listedEmails
+    var index = -1
+    for (var i = 0; i < rows.length && index < 0; i++) if (root.emailKey(rows[i]) === root.selectedKey) index = i
+    if (index < 0) index = rows.length ? Math.max(0, Math.min(root.selectedEmailIndex, rows.length - 1)) : 0
+    root.selectedEmailIndex = index
+    var email = rows.length ? rows[index] : null
+    root.selectedKey = root.emailKey(email)
+    var signature = email ? JSON.stringify(email) : ""
+    if (signature !== root.currentSignature) { root.currentSignature = signature; root.currentEmail = email }
+    if (!email) root.readerOpen = false
+  }
+  onListedEmailsChanged: root.syncSelection()
+  function selectIndex(index) {
+    var rows = root.listedEmails
+    if (!rows.length) return
+    root.selectedEmailIndex = Math.max(0, Math.min(rows.length - 1, index))
+    root.selectedKey = root.emailKey(rows[root.selectedEmailIndex])
+    root.syncSelection()
     Qt.callLater(root.ensureSelectedEmailVisible)
   }
-  function toggleSelectedEmail() {
-    var email = root.selectedEmail(); if (!email || email.notification) return
-    var open = root.expandedEmailIndex === root.selectedEmailIndex && root.readingMode
-    root.readingMode = !open
-    root.expandedEmailIndex = open ? -1 : root.selectedEmailIndex
-    Qt.callLater(root.ensureSelectedEmailVisible)
+  function moveEmail(delta) { if (root.replyOpen) root.closeReply(); root.selectIndex(root.selectedEmailIndex + delta) }
+  function readEmail(index) {
+    if (root.replyOpen) root.closeReply()
+    root.selectIndex(index)
+    root.readerOpen = !!root.currentEmail
+    root.focusKeys()
   }
-  function toggleAllEmails() {
-    root.expandAll = !root.expandAll
-    root.readingMode = false
-    root.expandedEmailIndex = -1
-    Qt.callLater(root.ensureSelectedEmailVisible)
+  function closeReader() { if (root.replyOpen) root.closeReply(); root.readerOpen = false; root.focusKeys(); Qt.callLater(root.ensureSelectedEmailVisible) }
+  function firstEmail() { root.selectedKey = ""; root.selectIndex(0) }
+  function selectAccount(email) { if (root.replyOpen) root.closeReply(); root.draftsOnly = false; root.selectedAccount = email; root.readerOpen = false; root.firstEmail(); root.focusKeys() }
+  function showFolder(folder) {
+    if (root.replyOpen) root.closeReply()
+    root.draftsOnly = folder === "drafts"
+    if (folder !== "drafts" && root.inboxZero !== (folder === "unread")) root.toggleInboxZero()
+    root.selectedAccount = "__all__"
+    root.firstEmail()
+    root.focusKeys()
+  }
+  readonly property int draftCount: root.emails.filter(root.hasDraft).length
+  function emailParts(email) {
+    var parts = email && email.body && Array.isArray(email.body.messages) ? email.body.messages : []
+    return parts.filter(function(part) { return part && part.text })
+  }
+  function recipientLine(email) {
+    var account = root.accountFor(email && email.account)
+    return account ? root.tf("To %1", [account.label || account.email]) : ""
   }
   function openSelectedEmail() { var email = root.selectedEmail(); if (email) root.openEmail(email) }
   function selectedUnread() {
@@ -215,6 +243,7 @@ Panel {
   function filteredEmails() {
     return root.emails.filter(function(email) {
       if (root.selectedAccount !== "__all__" && email.account !== root.selectedAccount) return false
+      if (root.draftsOnly) return root.hasDraft(email)
       return !root.inboxZero || !email.read
     })
   }
@@ -245,30 +274,37 @@ Panel {
   function toggleInboxZero() {
     root.inboxZero = !root.inboxZero
     Quickshell.execDetached(["node", root.settingsBin, "set-inbox-zero", root.inboxZero ? "true" : "false"])
-    root.selectedEmailIndex = 0
-    root.expandedEmailIndex = root.readingMode ? 0 : -1
-    Qt.callLater(root.ensureSelectedEmailVisible)
+    root.firstEmail()
   }
   function ensureSelectedEmailVisible() {
-    var rows = root.filteredEmails()
-    if (!rows.length) { root.selectedEmailIndex = 0; return }
-    root.selectedEmailIndex = Math.max(0, Math.min(rows.length - 1, root.selectedEmailIndex))
-    var item = emailRepeater.itemAt(root.selectedEmailIndex)
-    if (!item || !item.visible) return
-    var top = item.y
-    var bottom = top + item.height
-    var target = scroll.contentY
-    if (top < target) target = top
-    else if (bottom > target + scroll.height) target = bottom - scroll.height
-    scroll.contentY = Math.max(0, Math.min(target, Math.max(0, scroll.contentHeight - scroll.height)))
+    if (root.content) root.content.showSelected()
   }
-  function emailBodyText(email) {
-    var parts = email && email.body && email.body.messages ? email.body.messages : []
-    var content = []
-    for (var i = 0; i < parts.length; i++) if (parts[i].text) content.push((parts[i].from ? parts[i].from + (parts[i].date ? " · " + parts[i].date : "") + "\n" : "") + parts[i].text)
-    if (content.length) return content.join("\n\n────────────────\n\n")
-    if (email && email.bodyState === "too-large") return root.t("bodyTooLarge")
-    return String(email && email.snippet || "") + "\n\n" + root.t("bodyNotCached")
+  // The view on screen, in the popup or the window; null while neither shows.
+  readonly property var content: root.windowed ? windowContent.item : popupContent.item
+  function focusKeys() { if (root.content) root.content.focusKeys() }
+  function setView(mode) {
+    if (root.viewModes.indexOf(mode) < 0 || mode === root.viewMode) return
+    root.viewMode = mode
+    viewSaveProc.command = ["node", root.settingsBin, "set-view", mode]
+    viewSaveProc.running = true
+    if (root.hostWidget) root.hostWidget.shareView(mode)
+    if (root.currentEmail && mode === "compact") root.readerOpen = true
+    root.syncWindow()
+    Qt.callLater(function() { if (!root.replyOpen) root.focusKeys(); root.ensureSelectedEmailVisible() })
+  }
+  // Chosen on another monitor's copy, which is the one that stays open.
+  function adoptView(mode) {
+    if (root.viewModes.indexOf(mode) < 0 || mode === root.viewMode) return
+    if (root.opened) root.close()
+    root.viewMode = mode
+  }
+  function cycleView() { root.setView(root.viewModes[(root.viewModes.indexOf(root.viewMode) + 1) % root.viewModes.length]) }
+  Process { id: viewSaveProc; onExited: function(exitCode) { if (exitCode !== 0) console.warn("Mailbox view could not be saved") } }
+  function syncWindow() { mailWindow.visible = root.opened && root.windowed }
+  // A window left on another workspace comes here instead of closing unseen.
+  function toggle() {
+    if (root.opened && root.windowed && !mailWindow.focusedHere) { mailWindow.visible = false; Qt.callLater(root.syncWindow); return }
+    if (root.opened) root.close(); else root.open()
   }
   function accountFor(email) {
     for (var i = 0; i < root.accounts.length; i++) if (root.accounts[i].email === email) return root.accounts[i]
@@ -400,7 +436,7 @@ Panel {
       onStreamFinished: {
         try {
           var draft = JSON.parse(text)
-          if (draft.text && replyEditor.text.length === 0) { replyEditor.text = draft.text; replyEditor.resetHistory(); root.replyDirty = false; root.replyState = root.tf("Draft saved %1", [root.displayDate({ dateSort: draft.savedAt })]) }
+          if (draft.text && root.replyText.length === 0) { root.replyText = draft.text; root.replyDirty = false; root.replyState = root.tf("Draft saved %1", [root.displayDate({ dateSort: draft.savedAt })]) }
         } catch (_) {}
       }
     }
@@ -409,7 +445,7 @@ Panel {
     id: draftSaveProc
     command: ["node", root.draftsBin, "save"]
     stdinEnabled: true
-    onStarted: write(root.replyRequest({ text: replyEditor.text }))
+    onStarted: write(root.replyRequest({ text: root.replyText }))
     onExited: function(exitCode) { root.replyState = exitCode === 0 ? root.tf("Draft saved %1", [root.displayDate({ dateSort: Date.now() })]) : root.t("Could not save the draft."); root.refreshDrafts() }
   }
   Timer { id: draftSaveTimer; interval: 700; repeat: false; onTriggered: root.saveReplyNow() }
@@ -417,8 +453,8 @@ Panel {
     id: draftOpenProc
     command: ["node", root.draftsBin, "open"]
     stdinEnabled: true
-    onStarted: write(root.replyRequest({ text: replyEditor.text }))
-    onExited: function(exitCode) { root.refreshDrafts(); if (exitCode === 0) { root.replyState = root.t("Reply opened in your browser. Review it and press Send there."); root.replyOpen = false; root.close() } }
+    onStarted: write(root.replyRequest({ text: root.replyText }))
+    onExited: function(exitCode) { root.refreshDrafts(); if (exitCode === 0) { root.replyState = root.t("Reply opened in your browser. Review it and press Send there."); root.replyOpen = false; if (!root.windowed) root.close(); else root.focusKeys() } }
     stderr: StdioCollector { waitForEnd: true; onStreamFinished: { if (text.trim().length) root.replyState = root.tf("Could not open the reply: %1", [text.trim()]) } }
   }
   Process {
@@ -502,6 +538,7 @@ Panel {
       root.maxMessagesPerAccount = value.maxMessagesPerAccount || 50
       root.downloadBodies = value.downloadBodies !== false
       root.inboxZero = value.inboxZero === true
+      if (!viewSaveProc.running && root.viewModes.indexOf(value.viewMode) >= 0) root.viewMode = value.viewMode
       if (!root.bridgeBrowserTargetChosen) {
         var selected = value.bridgeBrowserTarget || ""
         if (root.bridgeBrowserTarget !== selected) {
@@ -541,8 +578,6 @@ Panel {
       root.totalUnread = data.total || 0
       root.fetchStatus = data.status || "ok"
       root.fetchMessage = data.message || ""
-      root.selectedEmailIndex = Math.max(0, Math.min(root.selectedEmailIndex, Math.max(0, root.filteredEmails().length - 1)))
-      Qt.callLater(root.ensureSelectedEmailVisible)
     } catch (e) {
       root.emails = []
       root.totalUnread = 0
@@ -676,16 +711,13 @@ Panel {
 
   function checkBridgeStatus() { if (!bridgeStatusProc.running) { root.bridgeUpToDate = false; root.bridgeStatusKnown = false; root.bridgeStatusText = root.t("checkingExtension"); bridgeStatusProc.running = true } }
   function showSettings() { root.settingsMode = true; root.checkBridgeStatus(); if (!shortcutLoadProc.running) shortcutLoadProc.running = true; if (!root.opened) root.open() }
-  function showInbox() { root.settingsMode = false; root.selectedEmailIndex = Math.max(0, Math.min(root.selectedEmailIndex, Math.max(0, root.filteredEmails().length - 1))); Qt.callLater(function() { keyFront.forceActiveFocus(); root.ensureSelectedEmailVisible() }) }
+  function showInbox() { root.settingsMode = false; Qt.callLater(function() { root.focusKeys(); root.ensureSelectedEmailVisible() }) }
   function cycleAccount(direction) {
     var tabs = ["__all__"]
     for (var i = 0; i < root.accounts.length; i++) tabs.push(root.accounts[i].email)
     var current = tabs.indexOf(root.selectedAccount)
     if (current < 0) current = 0
-    root.selectedAccount = tabs[(current + direction + tabs.length) % tabs.length]
-    root.selectedEmailIndex = 0
-    root.expandedEmailIndex = root.readingMode ? 0 : -1
-    Qt.callLater(root.ensureSelectedEmailVisible)
+    root.selectAccount(tabs[(current + direction + tabs.length) % tabs.length])
   }
   function setDownloadBodies(enabled) { root.downloadBodies = enabled; root.bodySettingsState = root.t("saving"); bodySettingsProc.command = ["node", root.settingsBin, "set-download-bodies", enabled ? "true" : "false"]; bodySettingsProc.running = true }
   function clearBodies() { root.bodySettingsState = root.t("clearingBodies"); bodySettingsProc.command = ["node", root.settingsBin, "clear-bodies"]; bodySettingsProc.running = true }
@@ -707,7 +739,7 @@ Panel {
     root.themePalette = palette
   }
   function badgeColor(role) {
-    if (root.themePalette[role]) return Color.flatColor(root.themePalette[role], Commons.Color.accent)
+    if (root.themePalette[role]) return Commons.Color.flatColor(root.themePalette[role], Commons.Color.accent)
     if (role === "urgent") return Commons.Color.urgent
     if (role === "foreground") return Commons.Color.foreground
     if (role === "muted") return Commons.Color.muted
@@ -765,713 +797,576 @@ Panel {
   ChromeGuide { id: chromeGuide; panel: root }
   Component.onCompleted: shortcutLoadProc.running = true
 
-  KeyboardPanel {
-    id: panel
-    anchorItem: root.anchorItem
-    owner: root.barIdentity
-    bar: root.bar
-    open: root.opened
-    centerOnBar: false
-    focusTarget: keyFront
-    contentWidth: panel.fittedContentWidth(Style.space(600))
-    contentHeight: panel.fittedContentHeight(scroll.contentHeight + fixedChrome.implicitHeight + Style.space(8), Style.space(560))
-
-    PanelKeyCatcher {
-      id: keyCatcher
-      anchors.fill: parent
-      onCloseRequested: root.close()
-      onMoveRequested: function(dx, dy) { if (root.settingsMode) { if (dx < 0) root.showInbox(); return } if (dx !== 0) root.cycleAccount(dx); else if (dy !== 0) root.moveEmail(dy) }
-      onReturnRequested: { if (!root.settingsMode) { root.returnTriggered = true; root.openSelectedEmail(); Qt.callLater(function() { root.returnTriggered = false }) } }
-      onActivateRequested: { if (!root.settingsMode && !root.returnTriggered) root.toggleSelectedEmail() }
-      onTabRequested: function(direction) { if (!root.settingsMode) root.cycleAccount(direction) }
-      onTextKey: function(text) { if (root.settingsMode && (text.toLowerCase() === "i" || text.toLowerCase() === "h")) root.showInbox(); else if (!root.settingsMode && text === ",") root.showSettings() }
-      blocked: replyEditor.activeFocus
-
-      // Focused child: sees keys before the shared catcher, which ignores
-      // modifiers. Handles Shift+Space (open every message) and R (reply).
+  // Shared by the popup and the window. Each is built only where it shows.
+  Component {
+    id: headerView
+    Row {
+      id: headerRow
+      width: parent.width
+      spacing: Style.space(8)
+      // Preferences also open from the bar icon's right click, which is easy
+      // to miss, so the gear at the right end names itself when pointed at.
+      Button {
+        id: bridgeWarningButton
+        visible: root.bridgeNeedsUpdate
+        width: visible ? implicitWidth : 0
+        text: "!"
+        foreground: Commons.Color.urgent
+        bordered: false
+        tooltipText: root.t("Enable or reload Mailbox Local Bridge in chrome://extensions.")
+        anchors.verticalCenter: parent.verticalCenter
+        onClicked: root.showSettings()
+      }
+      Text {
+        textFormat: Text.PlainText
+        text: "󰊫"
+        color: Commons.Color.accent
+        font.family: "monospace"
+        font.pixelSize: Style.font.title
+        anchors.verticalCenter: parent.verticalCenter
+      }
+      Text {
+        textFormat: Text.PlainText
+        id: headerTitle
+        text: root.selectedAccount === "__all__" ? root.tf("unreadAll", [root.selectedUnread()]) : root.tf("unreadInbox", [root.selectedUnread()])
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+        elide: Text.ElideRight
+        // Long localized titles shrink instead of pushing the buttons past
+        // the panel edge. The trailing controls keep their natural width.
+        width: Math.min(implicitWidth, Math.max(0, headerRow.width - x - inboxZeroButton.width - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesReveal.width - 6 * headerRow.spacing))
+        anchors.verticalCenter: parent.verticalCenter
+      }
+      Button {
+        id: inboxZeroButton
+        text: "Inbox 0"
+        tooltipText: root.t("Show only messages you have not read yet.")
+        active: root.inboxZero
+        bordered: root.inboxZero
+        anchors.verticalCenter: parent.verticalCenter
+        onClicked: root.toggleInboxZero()
+      }
+      Button {
+        id: markReadButton
+        iconText: "󰇰"
+        tooltipText: root.t("markAsRead")
+        bordered: false
+        onClicked: { Quickshell.execDetached(["node", root.settingsBin, "mark-local-read"]); root.emails = root.emails.map(function(email) { return email.notification ? email : Object.assign({}, email, { read: true }) }); root.accounts = root.accounts.map(function(account) { return Object.assign({}, account, { unread: 0 }) }); root.totalUnread = 0 }
+        anchors.verticalCenter: parent.verticalCenter
+      }
       Item {
-        id: keyFront
-        focus: true
-        Keys.onPressed: function(event) {
-          if (root.settingsMode || root.replyOpen) return
-          if (event.key === Qt.Key_Space && (event.modifiers & Qt.ShiftModifier)) { root.toggleAllEmails(); event.accepted = true; return }
-          if ((event.text === "r" || event.text === "R") && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) { root.openReply(); event.accepted = true }
-        }
-      }
-
-      Column {
-        id: fixedChrome
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        spacing: Style.space(8)
+        // Leave exactly the room the trailing buttons need so they never
+        // overflow the panel, even while the Preferences label animates.
+        width: Math.max(0, parent.width - x - viewSwitch.width - refreshButton.width - preferencesReveal.width - 3 * headerRow.spacing)
+        height: Style.space(28)
         Row {
-          id: headerRow
-          width: parent.width
-          spacing: Style.space(8)
-          // Preferences also open from the bar icon's right click, which is easy
-          // to miss. Hovering the header reveals a labeled shortcut instead.
-          HoverHandler { id: headerHover }
-          Button {
-            id: bridgeWarningButton
-            visible: root.bridgeNeedsUpdate
-            width: visible ? implicitWidth : 0
-            text: "!"
-            foreground: Commons.Color.urgent
-            bordered: false
-            tooltipText: root.t("Enable or reload Mailbox Local Bridge in chrome://extensions.")
-            anchors.verticalCenter: parent.verticalCenter
-            onClicked: root.showSettings()
-          }
+          id: headerSyncStatus
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(5)
+          opacity: root.syncing ? 1 : 0
+          visible: opacity > 0
+          Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
           Text {
             textFormat: Text.PlainText
-            text: "󰊫"
+            text: "󰑐"
             color: Commons.Color.accent
-            font.family: "monospace"
-            font.pixelSize: Style.font.title
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          Text {
-            textFormat: Text.PlainText
-            id: headerTitle
-            text: root.selectedAccount === "__all__" ? root.tf("unreadAll", [root.selectedUnread()]) : root.tf("unreadInbox", [root.selectedUnread()])
-            color: Commons.Color.popups.text
             font.family: Style.font.family
-            font.pixelSize: Style.font.subtitle
-            font.bold: true
-            elide: Text.ElideRight
-            // Long localized titles shrink instead of pushing the buttons past
-            // the panel edge. The trailing controls keep their natural width.
-            width: Math.min(implicitWidth, Math.max(0, headerRow.width - x - inboxZeroButton.width - markReadButton.width - refreshButton.width - preferencesReveal.width - 5 * headerRow.spacing))
-            anchors.verticalCenter: parent.verticalCenter
+            font.pixelSize: Style.font.caption
+            RotationAnimator on rotation { running: root.syncing; from: 0; to: 360; duration: 850; loops: Animation.Infinite }
           }
-          Button {
-            id: inboxZeroButton
-            text: "Inbox 0"
-            tooltipText: root.t("Show only messages you have not read yet.")
-            active: root.inboxZero
-            bordered: root.inboxZero
-            anchors.verticalCenter: parent.verticalCenter
-            onClicked: root.toggleInboxZero()
-          }
-          Button {
-            id: markReadButton
-            iconText: "󰇰"
-            tooltipText: root.t("markAsRead")
-            bordered: false
-            onClicked: { Quickshell.execDetached(["node", root.settingsBin, "mark-local-read"]); root.emails = root.emails.map(function(email) { return email.notification ? email : Object.assign({}, email, { read: true }) }); root.accounts = root.accounts.map(function(account) { return Object.assign({}, account, { unread: 0 }) }); root.totalUnread = 0 }
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          Item {
-            // Leave exactly the room the trailing buttons need so they never
-            // overflow the panel, even while the Preferences label animates.
-            width: Math.max(0, parent.width - x - refreshButton.width - preferencesReveal.width - 2 * headerRow.spacing)
-            height: Style.space(28)
-            Row {
-              id: headerSyncStatus
-              anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: Style.space(5)
-              opacity: root.syncing ? 1 : 0
-              visible: opacity > 0
-              Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-              Text {
-                textFormat: Text.PlainText
-                text: "󰑐"
-                color: Commons.Color.accent
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-                RotationAnimator on rotation { running: root.syncing; from: 0; to: 360; duration: 850; loops: Animation.Infinite }
-              }
-              Text {
-                textFormat: Text.PlainText
-                text: root.t("syncingTabs")
-                color: Commons.Color.muted
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-              }
-            }
-          }
-          Button {
-            id: refreshButton
-            iconText: "󰑐"
-            bordered: false
-            onClicked: root.refresh(root.settingsMode)
-            anchors.verticalCenter: parent.verticalCenter
-          }
-          // The icon stays put at the right edge; hovering the header slides the
-          // label out to its left so the button reads as a real Preferences entry.
-          Item {
-            id: preferencesReveal
-            anchors.verticalCenter: parent.verticalCenter
-            height: preferencesButton.implicitHeight
-            width: preferencesButton.implicitWidth
-            clip: true
-            Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            Button {
-              id: preferencesButton
-              anchors.right: parent.right
-              iconText: root.settingsMode ? "󰊫" : ""
-              text: headerHover.hovered || hot ? (root.settingsMode ? root.t("openInbox") : root.t("Preferences")) : ""
-              bordered: text !== ""
-              onClicked: {
-                if (root.settingsMode) root.showInbox()
-                else root.showSettings()
-              }
-            }
-          }
-        }
-        PanelSeparator { foreground: Commons.Color.popups.text }
-        Flickable {
-          visible: !root.settingsMode
-          width: parent.width
-          height: Style.space(32)
-          contentWidth: fixedAccountFilters.implicitWidth
-          contentHeight: height
-          clip: true
-          boundsBehavior: Flickable.StopAtBounds
-          Row {
-            id: fixedAccountFilters
-            spacing: Style.space(6)
-            Repeater {
-              model: [{ email: "__all__", initials: "ALL", unread: root.totalUnread, color: "accent" }].concat(root.accounts)
-              Rectangle {
-                property var account: modelData
-                width: fixedAccountLabel.implicitWidth + Style.space(18)
-                height: Style.space(28)
-                radius: Style.cornerRadius
-                color: root.selectedAccount === account.email ? Qt.rgba(root.badgeColor(account.color).r, root.badgeColor(account.color).g, root.badgeColor(account.color).b, 0.28) : Qt.rgba(root.badgeColor(account.color).r, root.badgeColor(account.color).g, root.badgeColor(account.color).b, 0.14)
-                border.width: root.selectedAccount === account.email ? 1 : 0
-                border.color: root.badgeColor(account.color)
-                Text { textFormat: Text.PlainText; id: fixedAccountLabel; anchors.centerIn: parent; text: parent.account.initials + " " + (parent.account.unavailable === true ? root.t("connect") : parent.account.unread); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: root.selectedAccount === parent.account.email }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.selectedAccount = parent.account.email; root.selectedEmailIndex = 0; root.expandedEmailIndex = root.readingMode ? 0 : -1; Qt.callLater(root.ensureSelectedEmailVisible) } }
-              }
-            }
-          }
-        }
-      }
-
-      Flickable {
-        id: scroll
-        anchors.top: fixedChrome.bottom
-        anchors.topMargin: Style.space(8)
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        contentWidth: width
-        contentHeight: contentColumn.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
-
-        Column {
-          id: contentColumn
-          width: scroll.width
-          spacing: Style.space(8)
-
-          Column {
-            visible: root.settingsMode
-            width: parent.width
-            spacing: Style.space(8)
-            Text {
-              textFormat: Text.PlainText
-              text: "Mailbox Local Bridge"
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.subtitle
-              font.bold: true
-            }
-            Text {
-              textFormat: Text.PlainText
-              width: parent.width
-              visible: root.bridgeSectionOpen
-              text: root.tf("inboxSource", [root.sourceInfo.browser || root.t("unknown"), root.sourceInfo.profile || root.t("defaultProfile")])
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-            }
-            Rectangle {
-              width: parent.width
-              height: Style.space(30)
-              radius: Style.cornerRadius
-              color: root.bridgeUpToDate ? Qt.rgba(root.badgeColor("green").r, root.badgeColor("green").g, root.badgeColor("green").b, 0.24) : Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.16)
-              border.color: root.bridgeUpToDate ? root.badgeColor("green") : Commons.Color.urgent
-              MouseArea { anchors.fill: parent; enabled: root.bridgeUpToDate; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: root.bridgeSectionExpanded = !root.bridgeSectionExpanded }
-              Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.right: uninstallBridgeButton.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: Style.space(10); anchors.rightMargin: Style.space(6); text: (root.bridgeUpToDate ? (root.bridgeSectionOpen ? "󰅀 " : "󰅂 ") : "") + root.bridgeStatusText; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true; elide: Text.ElideRight }
-              Button { id: uninstallBridgeButton; visible: (root.bridgeInstalled || root.bridgeFlagsConfigured) && root.bridgeSectionOpen; enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running; anchors.right: parent.right; anchors.rightMargin: Style.space(4); anchors.verticalCenter: parent.verticalCenter; iconText: "󰆴"; bordered: false; onClicked: root.uninstallBridge() }
-            }
-            Text {
-              textFormat: Text.PlainText
-              visible: root.bridgeLegacyRegistration && root.bridgeSectionOpen
-              width: parent.width
-              text: root.bridgeStatusText
-              wrapMode: Text.WordWrap
-              color: Commons.Color.urgent
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-            }
-            Rectangle {
-              visible: (root.bridgeStatusKnown || root.bridgeInstallState.length > 0) && root.bridgeSectionOpen
-              width: parent.width
-              height: bridgeInstallRow.implicitHeight + bridgeInstallStatus.implicitHeight + Style.space(20)
-              radius: Style.cornerRadius
-              color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
-              border.color: Commons.Color.accent
-              Column {
-                id: bridgeInstallRow
-                width: parent.width - Style.space(14)
-                anchors.top: parent.top
-                anchors.topMargin: Style.space(7)
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Style.space(6)
-                Text {
-                  textFormat: Text.PlainText
-                  visible: !root.bridgeUpToDate
-                  width: parent.width
-                  text: root.t("Chromium and Brave install automatically from Mailbox. Chrome needs a one-time Load unpacked step in its Extensions page.")
-                  wrapMode: Text.WordWrap
-                  color: Commons.Color.popups.text
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.caption
-                }
-                Flow {
-                  width: parent.width
-                  spacing: Style.space(8)
-                  Button {
-                    id: installChromiumBridgeButton
-                    text: root.t("Install in Chromium")
-                    enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running
-                    onClicked: root.installFlagsBridge("chromium")
-                  }
-                  Button {
-                    id: installBraveBridgeButton
-                    text: root.t("Install in Brave")
-                    enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running
-                    onClicked: root.installFlagsBridge("brave")
-                  }
-                  Button {
-                    id: installChromeBridgeButton
-                    text: root.t("Set up Chrome")
-                    enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running
-                    onClicked: root.installBridge("chrome")
-                  }
-                }
-              }
-              Text {
-                textFormat: Text.PlainText
-                id: bridgeInstallStatus
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: Style.space(7)
-                anchors.rightMargin: Style.space(7)
-                anchors.top: bridgeInstallRow.bottom
-                anchors.topMargin: Style.space(4)
-                text: root.bridgeInstallState
-                visible: text.length > 0
-                wrapMode: Text.WrapAnywhere
-                color: text.indexOf("failed:") === 0 ? Commons.Color.urgent : Commons.Color.muted
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-              }
-            }
-            TextInput {
-              visible: root.bridgeStatusKnown && !root.bridgeUpToDate && !root.bridgeBrowserAutomatic && root.bridgeSectionOpen
-              width: parent.width
-              text: root.bridgeExtensionPath
-              readOnly: true
-              selectByMouse: true
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              clip: true
-            }
-            Text {
-              textFormat: Text.PlainText
-              visible: root.bridgeInstalled && root.bridgeInstallState.length > 0 && root.bridgeSectionOpen
-              width: parent.width
-              text: root.bridgeInstallState
-              wrapMode: Text.WrapAnywhere
-              color: Commons.Color.muted
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-            }
-            Row {
-              width: parent.width
-              spacing: Style.space(8)
-              Text { textFormat: Text.PlainText; text: root.t("openClosePanel"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-              Text { textFormat: Text.PlainText; text: "SUPER+SHIFT+"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-              KeyboardInput {
-                id: shortcutKeyInput
-                width: Style.space(32); height: Style.space(28)
-                text: root.shortcutKey
-                maximumLength: 1; characterLimit: 1; allowedCharacters: "[A-Za-z]"
-                color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body
-                onKeyboardEdited: { if (text.length === 1) root.saveShortcut(text) }
-              }
-              Text { textFormat: Text.PlainText; text: root.shortcutState; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Repeater {
-              model: root.sourceInfo.known || []
-              Text {
-                textFormat: Text.PlainText
-                width: parent.width
-                text: modelData.browser + " " + modelData.profile + ": " + modelData.emails.join(", ")
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-                elide: Text.ElideRight
-              }
-            }
-            Row {
-              width: parent.width
-              spacing: Style.space(8)
-              Text { textFormat: Text.PlainText; text: root.t("storedMessagesPerAccount"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-              KeyboardInput {
-                id: messageLimitInput
-                characterLimit: 3; allowedCharacters: "[0-9]"
-                width: Style.space(52); height: Style.space(28)
-                text: String(root.maxMessagesPerAccount)
-                color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body
-                selectByMouse: true; inputMethodHints: Qt.ImhDigitsOnly
-                onEditingFinished: { root.maxMessagesPerAccount = Math.max(1, Math.min(Number(text), 200)); Quickshell.execDetached(["node", root.settingsBin, "set-limit", String(root.maxMessagesPerAccount)]); if (root.hostWidget) root.hostWidget.refresh(true) }
-              }
-              Text { textFormat: Text.PlainText; text: "1–200"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Row {
-              width: parent.width
-              spacing: Style.space(8)
-              Text { textFormat: Text.PlainText; text: root.t("downloadEmailContent"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-              ToggleSwitch { checked: root.downloadBodies; onToggled: root.setDownloadBodies(!root.downloadBodies) }
-              Text { textFormat: Text.PlainText; width: parent.width - Style.space(220); text: root.t("downloadEmailContentHint"); wrapMode: Text.WordWrap; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Row {
-              width: parent.width
-              spacing: Style.space(8)
-              Button { text: root.t("clearDownloadedContent"); onClicked: root.clearBodies() }
-              Text { textFormat: Text.PlainText; text: root.bodySettingsState; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Item { width: 1; height: Style.space(4) }
-            Text {
-              textFormat: Text.PlainText
-              text: root.t("accountBadges")
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.subtitle
-              font.bold: true
-            }
-            Text {
-              textFormat: Text.PlainText
-              text: root.t("themeColorsHint")
-              width: parent.width
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              wrapMode: Text.WordWrap
-            }
-            Repeater {
-              model: root.accounts
-              Row {
-                property var account: modelData
-                width: parent.width
-                spacing: Style.space(8)
-                Rectangle {
-                  property var account: parent.account
-                  width: Style.space(28)
-                  height: Style.space(28)
-                  radius: width / 2
-                  color: account.notificationHealthy ? Qt.rgba(root.badgeColor("green").r, root.badgeColor("green").g, root.badgeColor("green").b, 0.24) : Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.18)
-                  border.width: 1
-                  border.color: account.notificationHealthy ? root.badgeColor("green") : Commons.Color.urgent
-                  Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.account.notificationHealthy ? "✓" : "!"; color: parent.account.notificationHealthy ? root.badgeColor("green") : Commons.Color.urgent; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true }
-                  MouseArea {
-                    id: notificationStatusMouse
-                    anchors.fill: parent
-                    enabled: true
-                    hoverEnabled: true
-                    cursorShape: parent.account.notificationPermission === "denied" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: { if (parent.account.notificationPermission === "denied") root.openAccountNotificationSettings(parent.account) }
-                  }
-                  PanelToolTip {
-                    visible: notificationStatusMouse.containsMouse
-                    text: root.receptionDetail(parent.account)
-                    fontFamily: Style.font.family
-                  }
-                }
-                Rectangle {
-                  width: Style.space(28)
-                  height: Style.space(28)
-                  radius: width / 2
-                  color: root.badgeColor(parent.account.color)
-                  Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.parent.account.initials; color: Commons.Color.background; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
-                }
-                KeyboardInput {
-                  id: initialsInput
-                  width: Style.space(52)
-                  height: Style.space(28)
-                  text: parent.account.initials
-                  color: Commons.Color.popups.text
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.body
-                  selectByMouse: true
-                  maximumLength: 3
-                  onEditingFinished: root.saveBadge(parent.account.email, text, parent.account.color)
-                }
-                Text { textFormat: Text.PlainText; width: Style.space(150); text: parent.account.label || parent.account.email; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
-                Repeater {
-                  model: [{ role: "accent", label: "A" }, { role: "red", label: "R" }, { role: "yellow", label: "Y" }, { role: "orange", label: "O" }, { role: "green", label: "G" }, { role: "cyan", label: "C" }, { role: "blue", label: "B" }, { role: "magenta", label: "M" }, { role: "brown", label: "N" }]
-                  Rectangle {
-                    width: Style.space(18)
-                    height: Style.space(18)
-                    radius: width / 2
-                    color: root.badgeColor(modelData.role)
-                    border.width: modelData.role === parent.account.color ? 2 : 0
-                    border.color: Commons.Color.popups.text
-                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: modelData.label; color: Commons.Color.background; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.saveBadge(parent.parent.account.email, initialsInput.text, modelData.role) }
-                  }
-                }
-                Button {
-                  iconText: "󰆴"
-                  tooltipText: root.t("Remove account from Mailbox")
-                  bordered: false
-                  enabled: !accountActionProc.running
-                  onClicked: { root.accountToRemove = parent.account; root.accountActionState = "" }
-                }
-              }
-            }
-            Column {
-              width: parent.width
-              spacing: Style.space(6)
-              visible: root.accountToRemove !== null
-              Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.WordWrap; text: root.tf("Remove %1 from Mailbox? Saved drafts will be kept. This does not change your email account.", [root.accountToRemove ? root.accountToRemove.label || root.accountToRemove.email : ""]); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption }
-              Row {
-                spacing: Style.space(8)
-                Button { text: root.t("Remove account"); enabled: !accountActionProc.running; onClicked: { root.accountAction = "remove-account"; accountActionProc.stdinEnabled = true; accountActionProc.running = true } }
-                Button { text: root.t("Cancel"); enabled: !accountActionProc.running; onClicked: root.accountToRemove = null }
-              }
-            }
-            Button {
-              visible: root.removedAccounts.length > 0
-              text: root.tf("Restore removed accounts (%1)", [root.removedAccounts.length])
-              enabled: !accountActionProc.running
-              onClicked: { root.accountToRemove = null; root.accountAction = "restore-accounts"; accountActionProc.stdinEnabled = true; accountActionProc.running = true }
-            }
-            Text { textFormat: Text.PlainText; visible: text.length > 0; width: parent.width; wrapMode: Text.WordWrap; text: root.accountActionState; color: Commons.Color.urgent; font.family: Style.font.family; font.pixelSize: Style.font.caption }
-          }
-
           Text {
             textFormat: Text.PlainText
-            visible: text.length > 0
-            width: parent.width - Style.space(16)
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: [root.staleNotice(), root.receptionWarnings(), root.fetchMessage].filter(function(part) { return part.length > 0 }).join("\n")
-            wrapMode: Text.WordWrap
-            color: root.fetchStatus === "login-required" || root.fetchStatus === "unavailable" || root.staleNotice().length > 0 || root.receptionWarnings().length > 0 ? Commons.Color.urgent : Commons.Color.popups.text
+            text: root.t("syncingTabs")
+            color: root.softText
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }
-
-          Rectangle {
-            property var selectedInfo: root.accountFor(root.selectedAccount)
-            visible: !root.settingsMode && selectedInfo && selectedInfo.unavailable === true
-            width: parent.width - Style.space(16)
-            height: reconnectRow.implicitHeight + Style.space(14)
-            anchors.horizontalCenter: parent.horizontalCenter
-            radius: Style.cornerRadius
-            color: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.16)
-            border.color: Commons.Color.urgent
-            Row {
-              id: reconnectRow
-              width: parent.width - Style.space(14)
-              anchors.centerIn: parent
-              spacing: Style.space(8)
-              Text {
-                textFormat: Text.PlainText
-                width: parent.width - reconnectButton.implicitWidth - Style.space(8)
-                text: root.t("gmailNotConnected")
-                wrapMode: Text.WordWrap
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-                anchors.verticalCenter: parent.verticalCenter
-              }
-              Button {
-                id: reconnectButton
-                visible: root.bridgeStatusKnown
-                text: root.bridgeInstalled ? root.t("connect") : root.t("installBridge")
-                onClicked: root.bridgeInstalled ? root.reconnectSelectedAccount() : root.showSettings()
-                anchors.verticalCenter: parent.verticalCenter
-              }
-            }
+        }
+      }
+      Row {
+        id: viewSwitch
+        visible: !root.settingsMode
+        width: visible ? implicitWidth : 0
+        anchors.verticalCenter: parent.verticalCenter
+        Repeater {
+          model: [{ mode: "compact", icon: "󰹟", label: "Compact" }, { mode: "split", icon: "󰯌", label: "Two panes" }, { mode: "window", icon: "󱂬", label: "Window" }]
+          Button {
+            required property var modelData
+            iconText: modelData.icon
+            tooltipText: root.t(modelData.label)
+            selected: root.viewMode === modelData.mode
+            onClicked: root.setView(modelData.mode)
           }
-
-          Rectangle {
-            id: replyCard
-            visible: root.replyOpen && !root.settingsMode
-            width: parent.width
-            height: replyColumn.implicitHeight + Style.space(20)
-            radius: Style.cornerRadius
-            color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.10)
-            border.color: Commons.Color.accent
-            Column {
-              id: replyColumn
-              width: parent.width - Style.space(20)
-              anchors.centerIn: parent
-              spacing: Style.space(8)
-              Text { textFormat: Text.PlainText; width: parent.width; text: "󰑚 " + root.tf("Reply to %1", [root.replyEmail ? root.replyEmail.from : ""]); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true; elide: Text.ElideRight }
-              Text { textFormat: Text.PlainText; width: parent.width; text: root.replyEmail ? (root.replyEmail.subject || root.t("noSubject")) : ""; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; elide: Text.ElideRight }
-              Rectangle {
-                width: parent.width
-                height: Math.max(Style.space(140), replyEditor.contentHeight + Style.space(16))
-                radius: Style.cornerRadius
-                color: Qt.rgba(Commons.Color.background.r, Commons.Color.background.g, Commons.Color.background.b, 0.6)
-                border.color: replyEditor.activeFocus ? Commons.Color.accent : Qt.rgba(Commons.Color.muted.r, Commons.Color.muted.g, Commons.Color.muted.b, 0.5)
-                KeyboardEditor {
-                  id: replyEditor
-                  anchors.fill: parent
-                  anchors.margins: Style.space(8)
-                  readOnly: true
-                  activeFocusOnPress: true
-                  textFormat: TextEdit.PlainText
-                  wrapMode: TextEdit.Wrap
-                  selectByMouse: true
-                  color: Commons.Color.popups.text
-                  selectionColor: Commons.Color.accent
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.body
-                  onTextChanged: { if (activeFocus || root.replyOpen) { root.replyDirty = true; draftSaveTimer.restart() } }
-                  onCloseRequested: root.closeReply()
-                  onSubmitRequested: root.sendReplyToBrowser()
-                  onPasteRequested: root.pasteReply()
-                }
-                Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.top: parent.top; anchors.margins: Style.space(8); visible: replyEditor.text.length === 0; text: root.t("Write your reply…"); color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
-              }
-              Text { textFormat: Text.PlainText; width: parent.width; text: root.t("Mailbox opens the reply in your account with this text. Review it there and press Send."); color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
-              Item {
-                width: parent.width
-                height: Style.space(32)
-                Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.right: replyButtons.left; anchors.rightMargin: Style.space(8); anchors.verticalCenter: parent.verticalCenter; text: root.replyState; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; elide: Text.ElideRight }
-                Row {
-                  id: replyButtons
-                  anchors.right: parent.right
-                  anchors.verticalCenter: parent.verticalCenter
-                  spacing: Style.space(6)
-                  Button { iconText: "󰆴"; tooltipText: root.t("Discard draft"); bordered: false; onClicked: root.discardReply() }
-                  Button { text: root.t("Close"); bordered: false; onClicked: root.closeReply() }
-                  Button { text: root.replyEmail && root.replyEmail.provider === "hey" ? root.t("Reply in HEY") : root.t("Reply in Gmail"); iconText: "󰒊"; tooltipText: "Ctrl+Enter"; bordered: true; enabled: replyEditor.text.trim().length > 0 && !draftOpenProc.running; onClicked: root.sendReplyToBrowser() }
-                }
-              }
-            }
-          }
-
-          Rectangle {
-            visible: !root.replyOpen && (root.fetchStatus === "login-required" || root.filteredEmails().length === 0)
-            width: Style.space(130)
-            height: Style.space(32)
-            anchors.horizontalCenter: parent.horizontalCenter
-            radius: Style.cornerRadius
-            color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
-            border.color: Commons.Color.accent
-            Text {
-              textFormat: Text.PlainText
-              anchors.centerIn: parent
-              text: root.fetchStatus === "login-required" ? root.t("openGmail") : root.t("openInbox")
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-            }
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.openInbox()
-            }
-          }
-
-          Repeater {
-            id: emailRepeater
-            model: root.listedEmails
-            Column {
-              id: emailRow
-              visible: !root.settingsMode && !root.replyOpen
-              width: contentColumn.width
-              spacing: Style.space(6)
-              // A dated divider opens each day, in the reader's language.
-              readonly property bool firstOfDay: index === 0 || root.dayKey(root.listedEmails[index - 1]) !== root.dayKey(modelData)
-              Item {
-                visible: emailRow.firstOfDay && root.dayKey(modelData) !== ""
-                width: parent.width
-                height: dayLabel.implicitHeight + Style.space(6)
-                Rectangle { anchors.left: parent.left; anchors.right: dayLabel.left; anchors.rightMargin: Style.space(8); anchors.verticalCenter: dayLabel.verticalCenter; height: 1; color: Qt.rgba(Commons.Color.muted.r, Commons.Color.muted.g, Commons.Color.muted.b, 0.5) }
-                Text { textFormat: Text.PlainText; id: dayLabel; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; text: root.dayLabel(modelData); color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
-                Rectangle { anchors.left: dayLabel.right; anchors.right: parent.right; anchors.leftMargin: Style.space(8); anchors.verticalCenter: dayLabel.verticalCenter; height: 1; color: Qt.rgba(Commons.Color.muted.r, Commons.Color.muted.g, Commons.Color.muted.b, 0.5) }
-              }
-              Rectangle {
-                width: contentColumn.width
-                height: emailColumn.implicitHeight + Style.space(14)
-                // Read messages stay listed without the unread tint and weight.
-                color: Qt.rgba(root.badgeColor(modelData.color).r, root.badgeColor(modelData.color).g, root.badgeColor(modelData.color).b, (root.selectedEmailIndex === index ? 0.12 : 0) + (modelData.read ? 0.04 : 0.16))
-                border.width: root.selectedEmailIndex === index ? 1 : 0
-                border.color: root.badgeColor(modelData.color)
-                radius: Style.cornerRadius
-                onHeightChanged: { if (root.selectedEmailIndex === index) Qt.callLater(root.ensureSelectedEmailVisible) }
-
-                Column {
-                  id: emailColumn
-                  width: parent.width - Style.space(16)
-                  anchors.centerIn: parent
-                  spacing: Style.space(2)
-                  Text {
-                    textFormat: Text.PlainText
-                    width: parent.width
-                    text: (modelData.notification ? "󰇮 " : (root.isExpanded(index, modelData) ? "󰁅 " : "󰁝 ")) + (root.hasDraft(modelData) ? "󰏫 " : "") + (root.selectedAccount === "__all__" && !modelData.notification ? "[" + (modelData.initials || "?") + "] " : "") + modelData.from + (root.displayDate(modelData) ? " · " + root.displayDate(modelData) : "")
-                    color: Commons.Color.popups.text
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.caption
-                    font.bold: !modelData.read
-                    elide: Text.ElideRight
-                  }
-                  Text {
-                    textFormat: Text.PlainText
-                    width: parent.width
-                    text: modelData.subject || root.t("noSubject")
-                    color: modelData.read ? Qt.darker(Commons.Color.popups.text, 1.2) : Commons.Color.popups.text
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.body
-                    font.bold: !modelData.read
-                    elide: Text.ElideRight
-                  }
-                  Text {
-                    textFormat: Text.PlainText
-                    width: parent.width
-                    text: root.isExpanded(index, modelData) ? root.emailBodyText(modelData) : modelData.snippet
-                    color: Qt.darker(Commons.Color.popups.text, 1.3)
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.caption
-                    elide: root.isExpanded(index, modelData) ? Text.ElideNone : Text.ElideRight
-                    wrapMode: root.isExpanded(index, modelData) ? Text.WordWrap : Text.NoWrap
-                    maximumLineCount: root.isExpanded(index, modelData) ? 0 : 1
-                  }
-                }
-                MouseArea {
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: root.openEmail(modelData)
-                }
-              }
-            }
+        }
+      }
+      Button {
+        id: refreshButton
+        iconText: "󰑐"
+        bordered: false
+        onClicked: root.refresh(root.settingsMode)
+        anchors.verticalCenter: parent.verticalCenter
+      }
+      // The icon stays put at the right edge; pointing at it slides
+      // the label out to its left. Only the icon does, so the buttons beside it
+      // stay under the pointer.
+      Item {
+        id: preferencesReveal
+        anchors.verticalCenter: parent.verticalCenter
+        height: preferencesButton.implicitHeight
+        width: preferencesButton.implicitWidth
+        clip: true
+        HoverHandler { id: preferencesHover }
+        Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+        Button {
+          id: preferencesButton
+          anchors.right: parent.right
+          iconText: root.settingsMode ? "󰊫" : ""
+          text: preferencesHover.hovered ? (root.settingsMode ? root.t("openInbox") : root.t("Preferences")) : ""
+          bordered: text !== ""
+          onClicked: {
+            if (root.settingsMode) root.showInbox()
+            else root.showSettings()
           }
         }
       }
     }
   }
+  Component {
+    id: filtersView
+    Flickable {
+      width: parent.width
+      height: Style.space(32)
+      contentWidth: fixedAccountFilters.implicitWidth
+      contentHeight: height
+      clip: true
+      boundsBehavior: Flickable.StopAtBounds
+      Row {
+        id: fixedAccountFilters
+        spacing: Style.space(6)
+        Repeater {
+          model: [{ email: "__all__", initials: "ALL", unread: root.totalUnread, color: "accent" }].concat(root.accounts)
+          Rectangle {
+            property var account: modelData
+            width: fixedAccountLabel.implicitWidth + Style.space(18)
+            height: Style.space(28)
+            radius: Style.cornerRadius
+            color: root.selectedAccount === account.email ? Qt.rgba(root.badgeColor(account.color).r, root.badgeColor(account.color).g, root.badgeColor(account.color).b, 0.28) : Qt.rgba(root.badgeColor(account.color).r, root.badgeColor(account.color).g, root.badgeColor(account.color).b, 0.14)
+            border.width: root.selectedAccount === account.email ? 1 : 0
+            border.color: root.badgeColor(account.color)
+            Text { textFormat: Text.PlainText; id: fixedAccountLabel; anchors.centerIn: parent; text: parent.account.initials + " " + (parent.account.unavailable === true ? root.t("connect") : parent.account.unread); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: root.selectedAccount === parent.account.email }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.selectAccount(parent.account.email) }
+          }
+        }
+      }
+    }
+  }
+  Component {
+    id: noticesView
+    Column {
+      spacing: Style.space(8)
+      Text {
+        textFormat: Text.PlainText
+        visible: text.length > 0
+        width: parent.width - Style.space(16)
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: [root.staleNotice(), root.receptionWarnings(), root.fetchStatus === "syncing" ? "" : root.fetchMessage].filter(function(part) { return part.length > 0 }).join("\n")
+        wrapMode: Text.WordWrap
+        color: root.fetchStatus === "login-required" || root.fetchStatus === "unavailable" || root.staleNotice().length > 0 || root.receptionWarnings().length > 0 ? Commons.Color.urgent : Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+
+      Rectangle {
+        property var selectedInfo: root.accountFor(root.selectedAccount)
+        visible: !!selectedInfo && selectedInfo.unavailable === true
+        width: parent.width - Style.space(16)
+        height: reconnectRow.implicitHeight + Style.space(14)
+        anchors.horizontalCenter: parent.horizontalCenter
+        radius: Style.cornerRadius
+        color: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.16)
+        border.color: Commons.Color.urgent
+        Row {
+          id: reconnectRow
+          width: parent.width - Style.space(14)
+          anchors.centerIn: parent
+          spacing: Style.space(8)
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width - reconnectButton.implicitWidth - Style.space(8)
+            text: root.t("gmailNotConnected")
+            wrapMode: Text.WordWrap
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            anchors.verticalCenter: parent.verticalCenter
+          }
+          Button {
+            id: reconnectButton
+            visible: root.bridgeStatusKnown
+            text: root.bridgeInstalled ? root.t("connect") : root.t("installBridge")
+            onClicked: root.bridgeInstalled ? root.reconnectSelectedAccount() : root.showSettings()
+            anchors.verticalCenter: parent.verticalCenter
+          }
+        }
+      }
+
+    }
+  }
+  Component {
+    id: preferencesView
+    Column {
+      spacing: Style.space(8)
+      Text {
+        textFormat: Text.PlainText
+        text: "Mailbox Local Bridge"
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
+      Text {
+        textFormat: Text.PlainText
+        width: parent.width
+        visible: root.bridgeSectionOpen
+        text: root.tf("inboxSource", [root.sourceInfo.browser || root.t("unknown"), root.sourceInfo.profile || root.t("defaultProfile")])
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+      Rectangle {
+        width: parent.width
+        height: Style.space(30)
+        radius: Style.cornerRadius
+        color: root.bridgeUpToDate ? Qt.rgba(root.badgeColor("green").r, root.badgeColor("green").g, root.badgeColor("green").b, 0.24) : Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.16)
+        border.color: root.bridgeUpToDate ? root.badgeColor("green") : Commons.Color.urgent
+        MouseArea { anchors.fill: parent; enabled: root.bridgeUpToDate; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: root.bridgeSectionExpanded = !root.bridgeSectionExpanded }
+        Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.right: uninstallBridgeButton.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: Style.space(10); anchors.rightMargin: Style.space(6); text: (root.bridgeUpToDate ? (root.bridgeSectionOpen ? "󰅀 " : "󰅂 ") : "") + root.bridgeStatusText; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true; elide: Text.ElideRight }
+        Button { id: uninstallBridgeButton; visible: (root.bridgeInstalled || root.bridgeFlagsConfigured) && root.bridgeSectionOpen; enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running; anchors.right: parent.right; anchors.rightMargin: Style.space(4); anchors.verticalCenter: parent.verticalCenter; iconText: "󰆴"; bordered: false; onClicked: root.uninstallBridge() }
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: root.bridgeLegacyRegistration && root.bridgeSectionOpen
+        width: parent.width
+        text: root.bridgeStatusText
+        wrapMode: Text.WordWrap
+        color: Commons.Color.urgent
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+      Rectangle {
+        visible: (root.bridgeStatusKnown || root.bridgeInstallState.length > 0) && root.bridgeSectionOpen
+        width: parent.width
+        height: bridgeInstallRow.implicitHeight + bridgeInstallStatus.implicitHeight + Style.space(20)
+        radius: Style.cornerRadius
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
+        border.color: Commons.Color.accent
+        Column {
+          id: bridgeInstallRow
+          width: parent.width - Style.space(14)
+          anchors.top: parent.top
+          anchors.topMargin: Style.space(7)
+          anchors.horizontalCenter: parent.horizontalCenter
+          spacing: Style.space(6)
+          Text {
+            textFormat: Text.PlainText
+            visible: !root.bridgeUpToDate
+            width: parent.width
+            text: root.t("Chromium and Brave install automatically from Mailbox. Chrome needs a one-time Load unpacked step in its Extensions page.")
+            wrapMode: Text.WordWrap
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          Flow {
+            width: parent.width
+            spacing: Style.space(8)
+            Button {
+              id: installChromiumBridgeButton
+              text: root.t("Install in Chromium")
+              enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running
+              onClicked: root.installFlagsBridge("chromium")
+            }
+            Button {
+              id: installBraveBridgeButton
+              text: root.t("Install in Brave")
+              enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running
+              onClicked: root.installFlagsBridge("brave")
+            }
+            Button {
+              id: installChromeBridgeButton
+              text: root.t("Set up Chrome")
+              enabled: !bridgeInstallProc.running && !flagsBridgeInstallProc.running && !bridgeUninstallProc.running
+              onClicked: root.installBridge("chrome")
+            }
+          }
+        }
+        Text {
+          textFormat: Text.PlainText
+          id: bridgeInstallStatus
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.leftMargin: Style.space(7)
+          anchors.rightMargin: Style.space(7)
+          anchors.top: bridgeInstallRow.bottom
+          anchors.topMargin: Style.space(4)
+          text: root.bridgeInstallState
+          visible: text.length > 0
+          wrapMode: Text.WrapAnywhere
+          color: text.indexOf("failed:") === 0 ? Commons.Color.urgent : root.softText
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
+      }
+      TextInput {
+        visible: root.bridgeStatusKnown && !root.bridgeUpToDate && !root.bridgeBrowserAutomatic && root.bridgeSectionOpen
+        width: parent.width
+        text: root.bridgeExtensionPath
+        readOnly: true
+        selectByMouse: true
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        clip: true
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: root.bridgeInstalled && root.bridgeInstallState.length > 0 && root.bridgeSectionOpen
+        width: parent.width
+        text: root.bridgeInstallState
+        wrapMode: Text.WrapAnywhere
+        color: root.softText
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+      Row {
+        width: parent.width
+        spacing: Style.space(8)
+        Text { textFormat: Text.PlainText; text: root.t("openClosePanel"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+        Text { textFormat: Text.PlainText; text: "SUPER+SHIFT+"; color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+        KeyboardInput {
+          id: shortcutKeyInput
+          width: Style.space(32); height: Style.space(28)
+          text: root.shortcutKey
+          maximumLength: 1; characterLimit: 1; allowedCharacters: "[A-Za-z]"
+          color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body
+          onKeyboardEdited: { if (text.length === 1) root.saveShortcut(text) }
+        }
+        Text { textFormat: Text.PlainText; text: root.shortcutState; color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+      }
+      Repeater {
+        model: root.sourceInfo.known || []
+        Text {
+          textFormat: Text.PlainText
+          width: parent.width
+          text: modelData.browser + " " + modelData.profile + ": " + modelData.emails.join(", ")
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          elide: Text.ElideRight
+        }
+      }
+      Row {
+        width: parent.width
+        spacing: Style.space(8)
+        Text { textFormat: Text.PlainText; text: root.t("storedMessagesPerAccount"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+        KeyboardInput {
+          id: messageLimitInput
+          characterLimit: 3; allowedCharacters: "[0-9]"
+          width: Style.space(52); height: Style.space(28)
+          text: String(root.maxMessagesPerAccount)
+          color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body
+          selectByMouse: true; inputMethodHints: Qt.ImhDigitsOnly
+          onEditingFinished: { root.maxMessagesPerAccount = Math.max(1, Math.min(Number(text), 200)); Quickshell.execDetached(["node", root.settingsBin, "set-limit", String(root.maxMessagesPerAccount)]); if (root.hostWidget) root.hostWidget.refresh(true) }
+        }
+        Text { textFormat: Text.PlainText; text: "1–200"; color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+      }
+      Row {
+        width: parent.width
+        spacing: Style.space(8)
+        Text { textFormat: Text.PlainText; text: root.t("downloadEmailContent"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+        ToggleSwitch { checked: root.downloadBodies; onToggled: root.setDownloadBodies(!root.downloadBodies) }
+        Text { textFormat: Text.PlainText; width: parent.width - x; text: root.t("downloadEmailContentHint"); wrapMode: Text.WordWrap; color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+      }
+      Row {
+        width: parent.width
+        spacing: Style.space(8)
+        Button { text: root.t("clearDownloadedContent"); onClicked: root.clearBodies() }
+        Text { textFormat: Text.PlainText; text: root.bodySettingsState; color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; anchors.verticalCenter: parent.verticalCenter }
+      }
+      Item { width: 1; height: Style.space(4) }
+      Text {
+        textFormat: Text.PlainText
+        text: root.t("accountBadges")
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
+      Text {
+        textFormat: Text.PlainText
+        text: root.t("themeColorsHint")
+        width: parent.width
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+      }
+      Repeater {
+        model: root.accounts
+        Row {
+          property var account: modelData
+          width: parent.width
+          spacing: Style.space(8)
+          Rectangle {
+            property var account: parent.account
+            width: Style.space(28)
+            height: Style.space(28)
+            radius: width / 2
+            color: account.notificationHealthy ? Qt.rgba(root.badgeColor("green").r, root.badgeColor("green").g, root.badgeColor("green").b, 0.24) : Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.18)
+            border.width: 1
+            border.color: account.notificationHealthy ? root.badgeColor("green") : Commons.Color.urgent
+            Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.account.notificationHealthy ? "✓" : "!"; color: parent.account.notificationHealthy ? root.badgeColor("green") : Commons.Color.urgent; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true }
+            MouseArea {
+              id: notificationStatusMouse
+              anchors.fill: parent
+              enabled: true
+              hoverEnabled: true
+              cursorShape: parent.account.notificationPermission === "denied" ? Qt.PointingHandCursor : Qt.ArrowCursor
+              onClicked: { if (parent.account.notificationPermission === "denied") root.openAccountNotificationSettings(parent.account) }
+            }
+            PanelToolTip {
+              visible: notificationStatusMouse.containsMouse
+              text: root.receptionDetail(parent.account)
+              fontFamily: Style.font.family
+            }
+          }
+          Rectangle {
+            width: Style.space(28)
+            height: Style.space(28)
+            radius: width / 2
+            color: root.badgeColor(parent.account.color)
+            Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: parent.parent.account.initials; color: Commons.Color.background; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
+          }
+          KeyboardInput {
+            id: initialsInput
+            width: Style.space(52)
+            height: Style.space(28)
+            text: parent.account.initials
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            selectByMouse: true
+            maximumLength: 3
+            onEditingFinished: root.saveBadge(parent.account.email, text, parent.account.color)
+          }
+          Text { textFormat: Text.PlainText; width: Style.space(150); text: parent.account.label || parent.account.email; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
+          Repeater {
+            model: [{ role: "accent", label: "A" }, { role: "red", label: "R" }, { role: "yellow", label: "Y" }, { role: "orange", label: "O" }, { role: "green", label: "G" }, { role: "cyan", label: "C" }, { role: "blue", label: "B" }, { role: "magenta", label: "M" }, { role: "brown", label: "N" }]
+            Rectangle {
+              width: Style.space(18)
+              height: Style.space(18)
+              radius: width / 2
+              color: root.badgeColor(modelData.role)
+              border.width: modelData.role === parent.account.color ? 2 : 0
+              border.color: Commons.Color.popups.text
+              Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: modelData.label; color: Commons.Color.background; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
+              MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.saveBadge(parent.parent.account.email, initialsInput.text, modelData.role) }
+            }
+          }
+          Button {
+            iconText: "󰆴"
+            tooltipText: root.t("Remove account from Mailbox")
+            bordered: false
+            enabled: !accountActionProc.running
+            onClicked: { root.accountToRemove = parent.account; root.accountActionState = "" }
+          }
+        }
+      }
+      Column {
+        width: parent.width
+        spacing: Style.space(6)
+        visible: root.accountToRemove !== null
+        Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.WordWrap; text: root.tf("Remove %1 from Mailbox? Saved drafts will be kept. This does not change your email account.", [root.accountToRemove ? root.accountToRemove.label || root.accountToRemove.email : ""]); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption }
+        Row {
+          spacing: Style.space(8)
+          Button { text: root.t("Remove account"); enabled: !accountActionProc.running; onClicked: { root.accountAction = "remove-account"; accountActionProc.stdinEnabled = true; accountActionProc.running = true } }
+          Button { text: root.t("Cancel"); enabled: !accountActionProc.running; onClicked: root.accountToRemove = null }
+        }
+      }
+      Button {
+        visible: root.removedAccounts.length > 0
+        text: root.tf("Restore removed accounts (%1)", [root.removedAccounts.length])
+        enabled: !accountActionProc.running
+        onClicked: { root.accountToRemove = null; root.accountAction = "restore-accounts"; accountActionProc.stdinEnabled = true; accountActionProc.running = true }
+      }
+      Text { textFormat: Text.PlainText; visible: text.length > 0; width: parent.width; wrapMode: Text.WordWrap; text: root.accountActionState; color: Commons.Color.urgent; font.family: Style.font.family; font.pixelSize: Style.font.caption }
+    }
+
+  }
+  Component {
+    id: contentView
+    MailContent { app: root; header: headerView; accountFilters: filtersView; notices: noticesView; preferences: preferencesView }
+  }
+
+  // Built the first time Mailbox opens, not with the bar at startup.
+  property bool popupBuilt: false
+  KeyboardPanel {
+    id: panel
+    anchorItem: root.anchorItem
+    owner: root.barIdentity
+    bar: root.bar
+    open: root.opened && !root.windowed
+    centerOnBar: false
+    focusTarget: popupContent.item ? popupContent.item.keyTarget : null
+    contentWidth: panel.fittedContentWidth(Style.space(root.viewMode === "split" && !root.settingsMode ? 940 : 600))
+    contentHeight: root.settingsMode && popupContent.item ? panel.fittedContentHeight(popupContent.item.preferencesHeight, Style.space(560))
+      : panel.fittedContentHeight(Style.space(root.listedEmails.length ? 550 : 260))
+    Loader {
+      id: popupContent
+      anchors.fill: parent
+      active: root.popupBuilt && (!root.windowed || panel.visible)
+      sourceComponent: contentView
+    }
+  }
+
+  FloatingWindow {
+    id: mailWindow
+    visible: false
+    title: "Mailbox"
+    // Opaque: themes may give popups an alpha that lets windows show through.
+    color: Qt.rgba(Commons.Color.popups.background.r, Commons.Color.popups.background.g, Commons.Color.popups.background.b, 1)
+    implicitWidth: 1100
+    implicitHeight: 700
+    minimumSize: Qt.size(420, 360)
+    readonly property bool focusedHere: windowFrame.Window.active
+    // Closed by the compositor rather than by Mailbox.
+    onVisibleChanged: { if (!visible && root.opened && root.windowed) windowClosed.restart() }
+    Item {
+      id: windowFrame
+      anchors.fill: parent
+      Loader {
+        id: windowContent
+        anchors.fill: parent
+        anchors.margins: Style.spacing.popupPadding
+        active: root.windowed && mailWindow.visible
+        sourceComponent: contentView
+        onLoaded: { item.windowed = true; Qt.callLater(root.focusKeys) }
+      }
+    }
+  }
+  Timer { id: windowClosed; interval: 50; onTriggered: if (!mailWindow.visible && root.opened && root.windowed) root.close() }
 
   onOpenedChanged: {
     if (!root.opened) root.saveReplyNow()
+    if (root.opened) root.popupBuilt = true
+    root.syncWindow()
     if (root.opened) {
       root.refreshDrafts()
       if (!shortcutLoadProc.running) shortcutLoadProc.running = true
-      Qt.callLater(function() { keyFront.forceActiveFocus() })
+      Qt.callLater(root.focusKeys)
       root.checkBridgeStatus()
       if (root.hostWidget) root.hostWidget.refresh()
     }

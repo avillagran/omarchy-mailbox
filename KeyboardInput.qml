@@ -7,6 +7,7 @@ TextInput {
   activeFocusOnPress: true
   cursorVisible: activeFocus
   selectByMouse: true
+  verticalAlignment: TextInput.AlignVCenter
   property int characterLimit: 3
   property string allowedCharacters: ".*"
   signal keyboardEdited()

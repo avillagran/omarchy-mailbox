@@ -93,6 +93,7 @@ async function main() {
   data.downloadBodies = data.downloadBodies !== false;
   data.bridgeBrowserTarget = ['chrome', 'brave', 'chromium'].includes(data.bridgeBrowserTarget) ? data.bridgeBrowserTarget : '';
   data.inboxZero = data.inboxZero === true;
+  data.viewMode = ['compact', 'split', 'window'].includes(data.viewMode) ? data.viewMode : 'compact';
   if (command === 'remove-account') {
     const request = await readStdinJson(LIMITS.small);
     const email = String(request.email || '').trim();
@@ -139,6 +140,10 @@ async function main() {
   } else if (command === 'set-inbox-zero') {
     if (value !== 'true' && value !== 'false') process.exit(2);
     data.inboxZero = value === 'true';
+    write(data);
+  } else if (command === 'set-view') {
+    if (!['compact', 'split', 'window'].includes(value)) process.exit(2);
+    data.viewMode = value;
     write(data);
   } else if (command === 'clear-bodies') {
     purgeBodies();

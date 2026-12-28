@@ -18,6 +18,11 @@ passed = 0
 skipped = 0
 
 
+def views():
+  """The files that draw the mail: list, reader, reply box, sidebar and frame."""
+  return {path.name: path.read_text() for path in [*ROOT.glob("Mail*.qml"), ROOT / "ReplyDock.qml"]}
+
+
 def check(name, condition, detail=""):
   global passed
   if not condition:
@@ -63,7 +68,7 @@ def test_static_files():
   check("no predictable /tmp paths in runtime code", not any("/tmp/" in path.read_text(errors="replace") for path in scanned if path.suffix != ".md"))
   check("panel offers automatic Chromium and Brave installation", 'id: installChromiumBridgeButton' in panel and 'id: installBraveBridgeButton' in panel and 'command: ["node", root.bridgeRegisterBin, root.bridgeBrowserTarget === "brave" ? "--brave" : "--chromium"]' in panel)
   check("panel offers guided Chrome setup", 'id: installChromeBridgeButton' in panel and "ChromeGuide { id: chromeGuide; panel: root }" in panel and "chromeGuide.show()" in panel)
-  check("browser setup stays available after another browser is configured", 'visible: (root.bridgeStatusKnown || root.bridgeInstallState.length > 0) && root.bridgeSectionOpen\n              width: parent.width' in panel)
+  check("browser setup stays available after another browser is configured", 'visible: (root.bridgeStatusKnown || root.bridgeInstallState.length > 0) && root.bridgeSectionOpen\n        width: parent.width' in panel)
   check("healthy extension settings fold and stay expandable", "readonly property bool bridgeSectionOpen: !root.bridgeStatusKnown || !root.bridgeUpToDate || root.bridgeSectionExpanded" in panel and "onClicked: root.bridgeSectionExpanded = !root.bridgeSectionExpanded" in panel)
   check("browser selection saves the last rapid choice", 'function saveBrowserTarget(browser)' in panel and 'root.pendingBrowserTargetSave = browser' in panel and 'root.saveBrowserTarget(pending)' in panel)
   busy = 'if (bridgeInstallProc.running || flagsBridgeInstallProc.running || bridgeUninstallProc.running) return'
@@ -77,8 +82,12 @@ def test_static_files():
   check("refresh follows explicit Brave and Chrome selection", '["node", root.forceRefreshBin, "--brave"]' in panel and '["node", root.forceRefreshBin, "--chrome"]' in panel)
   check("status does not claim an unverified live extension", 'root.tf("Extension %1 is configured; confirm it in the browser."' in panel)
   check("browser restart is manual and does not kill other sessions", "restartBrowser" not in panel)
-  text_elements = re.findall(r"(?<![A-Za-z.])Text \{[^\n]*(?:\n\s+[^\n]*)?", panel + (ROOT / "ChromeGuide.qml").read_text())
+  text_elements = re.findall(r"(?<![A-Za-z.])Text \{[^\n]*(?:\n\s+[^\n]*)?", panel + (ROOT / "ChromeGuide.qml").read_text() + "\n".join(views().values()))
   check("every QML Text renders plain text", text_elements and all("textFormat: Text.PlainText" in element for element in text_elements), str(len(text_elements)))
+  rich = [name for name, source in views().items() for block in re.findall(r"\b(?:TextEdit|KeyboardEditor) \{.*?\n\s*\}", source, re.S) if "RichText" in block or "MarkdownText" in block or "AutoText" in block]
+  check("message bodies never render as markup", not rich and "textFormat: TextEdit.PlainText" in views()["MailReader.qml"], ", ".join(rich))
+  check("message bodies cannot be edited or pasted into", "readOnly: true" in views()["MailReader.qml"])
+  check("views load no remote or message-supplied image", not any(re.search(r"\b(Image|AnimatedImage|WebView|WebEngineView)\s*\{", source) for source in views().values()))
   check("panel opens only provider URLs from bridge data", "safeInboxUrl" in (ROOT / "bin/mailbox-bridge-host.js").read_text() and "mail\\.google\\.com|app\\.hey\\.com" in (ROOT / "bin/mailbox.js").read_text())
   # Omarchy 4.5 made the bar window span the whole screen; a copied 4.0 panel
   # measured the bar from that window and dropped to the bottom of the screen.
@@ -97,7 +106,7 @@ def test_i18n():
   english = catalog["en"]
   keys = set(english) - {""}
   check("i18n has 19 locales", len(catalog) == 19, str(sorted(catalog)))
-  check("i18n has 98 message IDs", len(keys) == 98, str(len(keys)))
+  check("i18n has 119 message IDs", len(keys) == 119, str(len(keys)))
   check("automatic Brave setup is localized", catalog["es"]["Install in Brave"] == "Instalar en Brave")
   check("configured status copy is localizable", "Extension %1 is configured; confirm it in the browser." in english)
   check("guided browser setup is localized", "Set up Chrome" in english and "Quit and reopen %1 to activate Mailbox Local Bridge." in english and "Drag Mailbox onto the page" in english and catalog["es"]["Turn on Developer mode"] == "Activa el Modo de desarrollador")
@@ -239,7 +248,7 @@ def test_marketplace_structure():
 def test_panel_badge_propagation():
   source = (ROOT / "Panel.qml").read_text()
   check("inbox connect button leads to preferences instead of a missing installer", "root.installBridge()" not in source)
-  check("header hover reveals an animated Preferences button", "HoverHandler { id: headerHover }" in source and "id: preferencesReveal" in source and "Behavior on width" in source and 'root.t("Preferences")' in source)
+  check("pointing at the gear reveals an animated Preferences button without moving the view buttons", "HoverHandler { id: preferencesHover }" in source and "id: preferencesReveal" in source and "Behavior on width" in source and 'root.t("Preferences")' in source)
   check("badge changes propagate to visible email rows", "emailCopy[k].account === email" in source and "root.emails = emailCopy" in source)
   check("badge changes propagate to host email rows", "hostEmails[h].account === email" in source and "root.hostWidget.emails = hostEmails" in source)
   check("panel accepts direct HEY topic URLs", "app\\.hey\\.com\\/topics" in source)
@@ -249,8 +258,8 @@ def test_panel_badge_propagation():
   check("notification warning opens provider settings", "openAccountNotificationSettings" in source and "#settings/general" in source)
   check("notification warning explains itself on hover", "PanelToolTip" in source and 'root.receptionDetail(parent.account)' in source and "notificationStatusMouse.containsMouse" in source)
   check("sync status stays in fixed header space", "id: headerSyncStatus" in source and "opacity: root.syncing ? 1 : 0" in source and source.index("id: headerSyncStatus") < source.index('iconText: "󰑐"'))
-  check("sync status does not shift the message list", 'Rectangle {\n            visible: root.syncing' not in source)
-  check("row date derives from the resolved timestamp, not the capture-time label", "root.displayDate(modelData)" in source and '" · " + modelData.date' not in source and "toDateString() === now.toDateString()" in source)
+  check("sync status does not shift the message list", not re.search(r"Rectangle \{\n\s+visible: root\.syncing", source))
+  check("row date derives from the resolved timestamp, not the capture-time label", "list.app.displayDate(row.mail)" in views()["MailList.qml"] and '" · " + modelData.date' not in source and "toDateString() === now.toDateString()" in source)
   check("inbox flags a saved copy when the extension is missing", "function staleNotice()" in source and "root.staleNotice()" in source and 'root.t("Extension not installed")' in source)
   check("row date labels refresh while the panel is open", "onTriggered: root.nowMs = Date.now()" in source)
   guide = (ROOT / "ChromeGuide.qml").read_text()
@@ -284,7 +293,7 @@ def test_mark_as_read_keeps_messages():
   panel = (ROOT / "Panel.qml").read_text()
   mark = next(line for line in panel.splitlines() if '"mark-local-read"' in line)
   check("mark as read button keeps rows in the panel", "root.emails = []" not in mark and "Object.assign({}, email, { read: true })" in mark)
-  check("read rows drop the unread highlight", "font.bold: !modelData.read" in panel and "modelData.read ? 0.04 : 0.16" in panel)
+  check("read rows drop the unread highlight", views()["MailList.qml"].count("font.bold: !row.mail.read") == 2 and "row.mail.read ? row.soft : row.strong" in views()["MailList.qml"])
 
 
 def test_reply_drafts():
@@ -337,7 +346,7 @@ def test_reply_drafts():
   panel = (ROOT / "Panel.qml").read_text()
   content = (ROOT / "bridge-extension/source/content.js").read_text()
   reply = (ROOT / "bridge-extension/source/reply.js").read_text()
-  check("reply text reaches helpers over stdin, not argv", "onStarted: write(root.replyRequest({ text: replyEditor.text }))" in panel and "replyEditor.text]" not in panel)
+  check("reply text reaches helpers over stdin, not argv", "onStarted: write(root.replyRequest({ text: root.replyText }))" in panel and "replyText]" not in panel and not re.search(r"\btext\]", views()["ReplyDock.qml"]))
   check("badge account address reaches settings over stdin, not argv", 'command: ["node", root.settingsBin, "set"]' in panel and "activeBadgeSave.email]" not in panel and "activeBadgeSave.email," not in panel.split("onStarted: write(JSON.stringify({ email: root.activeBadgeSave.email")[0])
   check("pending account address reaches its helper over stdin, not argv", "bridgePendingBin, account.email" not in panel and 'command: ["node", root.bridgePendingBin]' in panel)
   check("no helper receives account or message data as an argument", not re.search(r'execDetached\(\["node"[^\]]*\b(account|email|draft|reply)\.(email|text|subject|from)', panel))
@@ -345,8 +354,8 @@ def test_reply_drafts():
   opener = (ROOT / "bin/mailbox-open-browser-extensions.js").read_text()
   check("clipboard text is piped to wl-copy, not passed as an argument", "spawnSync('wl-copy', [], { input: text" in opener and "'wl-copy', [text]" not in opener)
   check("reply draft saves while typing and on close", "draftSaveTimer.restart()" in panel and "if (!root.opened) root.saveReplyNow()" in panel)
-  check("R opens the reply box and Ctrl+Enter hands it off", 'root.openReply(); event.accepted = true' in panel and "root.sendReplyToBrowser()" in panel)
-  check("rows with a saved draft show a draft icon", 'root.hasDraft(modelData) ? "󰏫 " : ""' in panel and "root.refreshDrafts()" in panel)
+  check("R opens the reply box and Ctrl+Enter hands it off", 'view.app.openReply(); event.accepted = true' in views()["MailContent.qml"] and "onSubmitRequested: dock.app.sendReplyToBrowser()" in views()["ReplyDock.qml"])
+  check("rows with a saved draft show a draft icon", 'list.app.hasDraft(row.mail) ? "󰏫 " : ""' in views()["MailList.qml"] and "root.refreshDrafts()" in panel)
   background = (ROOT / "bridge-extension/source/background.js").read_text()
   check("extension reloads itself after a plugin update", 'chrome.runtime.getURL("manifest.json")' in background and "chrome.runtime.reload()" in background)
   check("reply errors name a stale extension instead of a missing one", "is still running Mailbox Local Bridge" in (ROOT / "bin/mailbox-force-refresh.js").read_text())
@@ -373,16 +382,61 @@ def test_mail_client_listing():
     check("only unopened messages keep the highlight", rows["SEEN"].get("read") is True and not rows["NEW"].get("read"), str(rows))
   panel = (ROOT / "Panel.qml").read_text()
   check("Inbox 0 hides read messages only while enabled", "return !root.inboxZero || !email.read" in panel and 'text: "Inbox 0"' in panel and '"set-inbox-zero"' in panel)
-  check("desktop notification rows use an envelope instead of [NEW]", '(modelData.notification ? "󰇮 " :' in panel and 'root.selectedAccount === "__all__" && !modelData.notification' in panel)
-  check("rows are grouped under a localized day divider", "readonly property bool firstOfDay:" in panel and "locale.dateFormat(Locale.LongFormat)" in panel and 'root.t("Today")' in panel and 'root.t("Yesterday")' in panel)
+  check("desktop notification rows use an envelope instead of [NEW]", 'row.mail.notification ? "󰇮" :' in views()["MailList.qml"])
+  check("rows are grouped under a localized day divider", "readonly property bool firstOfDay:" in views()["MailList.qml"] and "locale.dateFormat(Locale.LongFormat)" in panel and 'root.t("Today")' in panel and 'root.t("Yesterday")' in panel)
   check("Inbox 0 choice persists", "data.inboxZero = data.inboxZero === true;" in (ROOT / "bin/mailbox-settings.js").read_text() and "root.inboxZero = value.inboxZero === true" in panel)
 
 
 def test_reading_navigation():
   panel = (ROOT / "Panel.qml").read_text()
-  check("Space keeps reading mode while moving", "if (root.readingMode) root.expandedEmailIndex = root.selectedEmailIndex" in panel)
-  check("Shift+Space opens every message and toggles back", "event.key === Qt.Key_Space && (event.modifiers & Qt.ShiftModifier)" in panel and "root.expandAll = !root.expandAll" in panel and "root.expandAll || root.expandedEmailIndex === index" in panel)
-  check("keyboard focus starts on the modifier-aware handler", "focusTarget: keyFront" in panel)
+  content = views()["MailContent.qml"]
+  check("Space opens the message and then pages through it", "readerLoader.item.page(1)" in content and "app.readEmail(app.selectedEmailIndex)" in content)
+  check("Shift+Space pages back", "event.key === Qt.Key_Space && (event.modifiers & Qt.ShiftModifier)" in content and "reader.page(-1)" in content)
+  check("keyboard focus starts on the modifier-aware handler", "popupContent.item.keyTarget" in panel and "readonly property alias keyTarget: keyFront" in content)
+  check("the message list builds only the rows on screen", "ListView {" in views()["MailList.qml"] and "reuseItems: true" in views()["MailList.qml"])
+  check("the window is shown once across monitors", 'function toggle(): void { root.summon("toggle") }' in (ROOT / "BarWidget.qml").read_text())
+
+
+def test_view_choice():
+  with tempfile.TemporaryDirectory() as directory:
+    home = Path(directory)
+    (home / ".config/omarchy").mkdir(parents=True)
+    env = {**os.environ, "HOME": str(home)}
+    settings = lambda *args: run(["node", str(ROOT / "bin/mailbox-settings.js"), *args], env=env)
+    check("a new user starts in the compact view", json.loads(settings("get").stdout).get("viewMode") == "compact")
+    for mode in ("split", "window", "compact", "split"):
+      settings("set-view", mode)
+      check(f"the {mode} view is remembered", json.loads(settings("get").stdout).get("viewMode") == mode)
+    check("an unknown view is refused", settings("set-view", "wide").returncode == 2 and json.loads(settings("get").stdout).get("viewMode") == "split")
+    settings("set-inbox-zero", "true")
+    check("other settings keep the view", json.loads(settings("get").stdout).get("viewMode") == "split")
+    saved = home / ".config/omarchy/mailbox.json"
+    saved.write_text(json.dumps({**json.loads(saved.read_text()), "viewMode": "<b>"}))
+    check("a damaged view falls back to compact", json.loads(settings("get").stdout).get("viewMode") == "compact")
+
+
+def test_message_text():
+  source = (ROOT / "MailText.js").read_text().replace(".pragma library", "", 1)
+  cases = {
+    "english": "Yes, Friday works.\n\nOn Mon, Dec 7, 2026 at 9:12 AM Ada <ada@example.test> wrote:\n> Friday?",
+    "spanish": "Sí.\n\nEl lun, 7 dic 2026 a las 9:12, Ada (<ada@example.test>) escribió:\n\n> ¿Viernes?",
+    "wrapped": "Yes.\n\nOn Mon, Dec 7, 2026 at 9:12 AM Ada Lovelace\n<ada@example.test> wrote:\n> Friday?",
+    "forward": "FYI\n\n---------- Forwarded message ---------\nFrom: Ada",
+    "plain": "On Monday we ship.\nOn Tuesday we rest.",
+    "inline": "> Friday?\nYes.\n> At ten?\nNo.",
+    "only quoted": "On Mon, Dec 7, 2026 at 9:12 AM Ada <ada@example.test> wrote:\n> Friday?",
+    "long": "x" * 200000,
+    "empty": "",
+  }
+  script = source + "\nconst cases = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(JSON.stringify(Object.fromEntries(Object.entries(cases).map(([name, text]) => [name, split(text)]))))"
+  result = json.loads(run(["node", "-e", script], input_data=json.dumps(cases).encode()).stdout)
+  for name, text in (("english", "Yes, Friday works."), ("spanish", "Sí."), ("wrapped", "Yes."), ("forward", "FYI")):
+    check(f"earlier conversation is folded, not dropped: {name}", result[name]["text"] == text and cases[name].endswith(result[name]["quoted"]) and result[name]["quoted"], str(result[name]))
+  for name in ("plain", "inline"):
+    check(f"text that only looks quoted stays whole: {name}", result[name]["text"] == cases[name] and not result[name]["quoted"], str(result[name]))
+  check("a message that is all quoted is shown", result["only quoted"]["text"] == cases["only quoted"] and not result["only quoted"]["quoted"], str(result["only quoted"]))
+  check("very long messages are shortened and say so", len(result["long"]["text"]) == 60000 and result["long"]["shortened"] is True and "shortened" in views()["MailReader.qml"])
+  check("empty messages stay empty", result["empty"]["text"] == "" and not result["empty"]["shortened"])
 
 
 def test_notification_reconciliation():
@@ -1039,6 +1093,8 @@ def main():
   test_mark_as_read_keeps_messages()
   test_reply_drafts()
   test_reading_navigation()
+  test_view_choice()
+  test_message_text()
   test_mail_client_listing()
   test_notification_reconciliation()
   test_native_host()

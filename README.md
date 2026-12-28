@@ -11,7 +11,8 @@ The preview uses fictional `.test` accounts and sample messages; it contains no 
 ## Features
 
 - Automatic Gmail multi-account discovery and HEY account discovery from verified open pages.
-- Rotating unread badge in the Omarchy bar and a combined inbox popup.
+- Rotating unread badge in the Omarchy bar and a combined inbox in three views: compact popup, two-pane popup or window.
+- Message reader with folded conversations and quoted text, and a reply box that hands your text to Gmail or HEY.
 - Direct links that open the selected Gmail or HEY conversation rather than the generic Inbox.
 - Gmail background checks every minute using the read-only Atom feed and the existing browser session; no Gmail tab is opened. Feed availability depends on the account and session. The feed returns unread previews (normally up to 20 entries), not full conversation bodies.
 - Local desktop-notification ingestion when the provider delivers a notification, including with tabs closed. This fallback does not itself subscribe to Gmail Push.
@@ -52,14 +53,17 @@ After a plugin update, quit and reopen Chromium or Brave; in Chrome click **Relo
 ## Usage
 
 - Click the bar widget to open or close the inbox popup.
-- Press `TAB` to rotate account tabs.
-- Press `LEFT` or `RIGHT` to change account.
-- Press `UP` or `DOWN` to select a message; the list follows the selection.
-- Press `SPACE` to open the selected cached message; it stays open while you move with `UP` and `DOWN`, so you read message after message. Press `SPACE` again to close it.
-- Press `SHIFT+SPACE` to open every message in the list; press it again to close them all.
+- Choose how to see your mail with the three buttons in the header, or press `V`. Mailbox opens in the same view next time, also after a restart:
+  - **Compact** (the first-run view): the list, then the message in the same popup.
+  - **Two panes**: a wider popup with the list beside the message. On a screen too narrow for it, it shows one pane.
+  - **Window**: a normal window with a sidebar for all mail, unread mail, drafts and each account. It tiles and moves like any other window and stays open while you work elsewhere.
+- Click a message, or press `SPACE`, to read it. Reading here never marks it as read in Gmail or HEY. The latest message of a conversation is open and the earlier ones are folded; quoted text is folded behind **Show quoted text**.
+- Press `UP` or `DOWN` to select another message, `LEFT` or `RIGHT` (or `TAB`) to change account. In Compact, `LEFT` goes from the message back to the list.
+- Press `SPACE` or `PAGE DOWN` to page through the open message, `SHIFT+SPACE` or `PAGE UP` to go back, `HOME` and `END` to jump. Select text with the mouse and press `CTRL+C` to copy it.
+- When only a preview is stored on this computer, the reader says so and offers to open the conversation in its provider. Messages over 60,000 characters are shortened, with the same offer.
 - Press `R` to reply to the selected message. Mailbox saves what you type as a local draft while you write. **Reply in Gmail** (or `CTRL+ENTER`) opens that conversation in the matching account with the reply box already filled; you review it and press **Send** there. Mailbox never sends mail. For HEY, and whenever the reply box cannot be filled, the text is on the clipboard to paste. `ESC` closes the box and keeps the draft. The reply editor accepts up to 60,000 characters. Paste with `CTRL+V` or `SHIFT+INSERT` (plain text, at most 64 KiB, with a two-second deadline). Settings accept typed keys only. Native text controls remain read-only; middle-click paste, drops and input methods do not insert text. A disconnected Gmail account opens its known numeric slot, or Gmail without selecting an account when the slot is unknown; no email address is passed to the browser.
 - Press `ENTER` to open the selected conversation in its email provider.
-- Press `,` to open preferences and `LEFT` to return to the inbox.
+- Press `,` to open preferences and `LEFT` or `ESC` to return to the inbox. `ESC` goes back one step at a time: the reply box, the message, then the popup. It never closes the window view.
 - The optional default shortcut is `SUPER+SHIFT+Q`; its letter is configurable in preferences.
 
 ## Local data and privacy

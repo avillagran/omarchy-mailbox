@@ -3,6 +3,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
@@ -44,7 +45,7 @@ BarWidget {
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: function() { var match = text.match(/LANG=([A-Za-z]+)/); var locale = match ? match[1] : Qt.locale().name; root.language = String(locale || "en").split(/[_.-]/)[0].toLowerCase() } }
   }
   property var themePalette: ({})
-  FileView { id: barThemeColors; path: Color.currentThemePath + "/colors.toml"; watchChanges: true; printErrors: false; onLoaded: root.loadThemePalette(text()); onFileChanged: reload() }
+  FileView { id: barThemeColors; path: Commons.Color.currentThemePath + "/colors.toml"; watchChanges: true; printErrors: false; onLoaded: root.loadThemePalette(text()); onFileChanged: reload() }
   Connections {
     target: Commons.Color
     function onShellValuesChanged() { barThemeColors.reload() }
@@ -53,7 +54,7 @@ BarWidget {
 
   function loadThemePalette(raw) { var palette = {}; var lines = String(raw || "").split("\n"); for (var i = 0; i < lines.length; i++) { var match = lines[i].match(/^\s*(red|yellow|orange|green|cyan|blue|magenta|brown)\s*=\s*["']?(#[0-9A-Fa-f]{6})/); if (match) palette[match[1]] = match[2]; } root.themePalette = palette }
   function badgeColor(role) {
-    if (root.themePalette[role]) return Color.flatColor(root.themePalette[role], Commons.Color.accent)
+    if (root.themePalette[role]) return Commons.Color.flatColor(root.themePalette[role], Commons.Color.accent)
     if (role === "urgent") return Commons.Color.urgent
     if (role === "foreground") return Commons.Color.foreground
     if (role === "muted") return Commons.Color.muted
@@ -66,7 +67,7 @@ BarWidget {
   function close() { if (panelLoader.item) panelLoader.item.close() }
   function closeForPopoutSwitch() { if (panelLoader.item) panelLoader.item.closeForPopoutSwitch() }
   function toggle() { if (panelLoader.item) panelLoader.item.toggle() }
-  function togglePanel() { root.toggle() }
+  function togglePanel() { if (root.windowed) root.summon("toggle"); else root.toggle() }
   function injectPanel() {
     var target = panelLoader.item
     if (!target) return
@@ -83,10 +84,30 @@ BarWidget {
 
   IpcHandler {
     target: root.moduleName
-    function open(): void { root.broadcast("open") }
+    function open(): void { root.summon("open") }
     function close(): void { root.broadcast("close") }
-    function toggle(): void { root.broadcast("toggle") }
+    function toggle(): void { root.summon("toggle") }
   }
+  // Every monitor has its own copy of this widget. The popup follows its bar,
+  // but the window has to open once: where it already is, or on the focused
+  // monitor.
+  readonly property bool windowed: panelLoader.item ? panelLoader.item.windowed === true : false
+  readonly property string screenName: root.QsWindow.window && root.QsWindow.window.screen ? String(root.QsWindow.window.screen.name) : ""
+  function copies() {
+    var items = root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : []
+    return items.length ? items : [root]
+  }
+  function summon(method) {
+    if (!root.windowed) { root.broadcast(method); return }
+    var items = root.copies()
+    var focused = Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : ""
+    var target = items.find(function(item) { return item.opened })
+      || items.find(function(item) { return focused.length > 0 && item.screenName === focused }) || items[0]
+    target[method]()
+  }
+  // The chosen view is one setting, so the other copies take it right away.
+  function shareView(mode) { root.copies().forEach(function(item) { if (item !== root) item.adoptView(mode) }) }
+  function adoptView(mode) { if (panelLoader.item) panelLoader.item.adoptView(mode) }
 
   // --- polling (user-configurable, default 5 min) ---
   // Cache/bridge reads are local; poll frequently to surface desktop email
