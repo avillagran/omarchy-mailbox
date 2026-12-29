@@ -107,8 +107,10 @@ def test_i18n():
   keys = set(english) - {""}
   bar = (ROOT / "BarWidget.qml").read_text()
   check("interface follows Omarchy's display language", "Commons.I18n.language" in bar and "localectl" not in bar)
+  setup = (ROOT / "MailSetup.qml").read_text()
+  check("an empty first run offers the browser setup", "MailSetup { app: view.app }" in (ROOT / "MailContent.qml").read_text() and "app.installBridge(" in setup and "app.installFlagsBridge(" in setup)
   check("i18n has 19 locales", len(catalog) == 19, str(sorted(catalog)))
-  check("i18n has 119 message IDs", len(keys) == 119, str(len(keys)))
+  check("i18n has 124 message IDs", len(keys) == 124, str(len(keys)))
   check("automatic Brave setup is localized", catalog["es"]["Install in Brave"] == "Instalar en Brave")
   check("configured status copy is localizable", "Extension %1 is configured; confirm it in the browser." in english)
   check("guided browser setup is localized", "Set up Chrome" in english and "Quit and reopen %1 to activate Mailbox Local Bridge." in english and "Drag Mailbox onto the page" in english and catalog["es"]["Turn on Developer mode"] == "Activa el Modo de desarrollador")

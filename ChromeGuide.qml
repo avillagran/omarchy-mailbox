@@ -17,6 +17,7 @@ Item {
   property string extensionPath: Qt.resolvedUrl("bridge-extension/source").toString().replace("file://", "")
   property string extensionFolder: Qt.resolvedUrl("bridge-extension").toString()
   property bool chromeOpened: false
+  readonly property color softText: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.8)
   property bool developerMode: false
   property bool loaded: false
   property bool connected: false
@@ -87,7 +88,7 @@ Item {
         width: parent.width - Style.space(36)
         spacing: Style.space(6)
         Text { textFormat: Text.PlainText; width: parent.width; text: card.title; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true; wrapMode: Text.WordWrap }
-        Text { textFormat: Text.PlainText; width: parent.width; visible: text.length > 0; text: card.detail; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+        Text { textFormat: Text.PlainText; width: parent.width; visible: text.length > 0; text: card.detail; color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
         Flow { id: actionFlow; width: parent.width; spacing: Style.space(8); visible: children.length > 0 }
       }
     }
@@ -130,7 +131,7 @@ Item {
           onPressed: window.startSystemMove()
         }
       }
-      Text { textFormat: Text.PlainText; width: parent.width; text: root.t("Chrome only accepts this extension from its own Extensions page. No password is needed, and each step is ticked off when Chrome reports it."); color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+      Text { textFormat: Text.PlainText; width: parent.width; text: root.t("Chrome only accepts this extension from its own Extensions page. No password is needed, and each step is ticked off when Chrome reports it."); color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
 
       StepCard {
         number: 1

@@ -64,6 +64,10 @@ Panel {
   property string pendingBrowserTargetSave: ""
   property bool bridgeFlagsConfigured: false
   property bool bridgeStatusKnown: false
+  property string bridgeDefaultBrowser: ""
+  readonly property bool bridgeBusy: bridgeInstallProc.running || flagsBridgeInstallProc.running || bridgeUninstallProc.running
+  // No account has ever reached Mailbox, so an inbox would only be empty.
+  readonly property bool needsSetup: root.accounts.length === 0 && root.listedEmails.length === 0 && root.fetchStatus !== "loading"
   property string bridgeStatusBin: Qt.resolvedUrl("bin/mailbox-bridge-status.js").toString().replace("file://", "")
   property string keybindBin: Qt.resolvedUrl("bin/mailbox-keybind.js").toString().replace("file://", "")
   property string shortcutKey: "Q"
@@ -396,6 +400,7 @@ Panel {
         }
       }
       root.bridgeInstalled = status.installed === true
+      root.bridgeDefaultBrowser = /brave/i.test(status.browser || "") ? "brave" : /chromium/i.test(status.browser || "") ? "chromium" : /chrome/i.test(status.browser || "") ? "chrome" : ""
       root.bridgeNeedsUpdate = status.installed === true && status.upToDate !== true
       root.bridgeLegacyRegistration = status.legacyRegistration === true
       root.bridgeBrowserAutomatic = status.automatic === true
@@ -828,7 +833,7 @@ Panel {
       Text {
         textFormat: Text.PlainText
         id: headerTitle
-        text: root.selectedAccount === "__all__" ? root.tf("unreadAll", [root.selectedUnread()]) : root.tf("unreadInbox", [root.selectedUnread()])
+        text: root.needsSetup ? "Mailbox" : root.selectedAccount === "__all__" ? root.tf("unreadAll", [root.selectedUnread()]) : root.tf("unreadInbox", [root.selectedUnread()])
         color: Commons.Color.popups.text
         font.family: Style.font.family
         font.pixelSize: Style.font.subtitle
@@ -842,6 +847,9 @@ Panel {
       Button {
         id: inboxZeroButton
         text: "Inbox 0"
+        // Transparent, not hidden: the row measures from these buttons.
+        opacity: root.needsSetup ? 0 : 1
+        enabled: !root.needsSetup
         tooltipText: root.t("Show only messages you have not read yet.")
         active: root.inboxZero
         bordered: root.inboxZero
@@ -851,6 +859,8 @@ Panel {
       Button {
         id: markReadButton
         iconText: "󰇰"
+        opacity: root.needsSetup ? 0 : 1
+        enabled: !root.needsSetup
         tooltipText: root.t("markAsRead")
         bordered: false
         onClicked: { Quickshell.execDetached(["node", root.settingsBin, "mark-local-read"]); root.emails = root.emails.map(function(email) { return email.notification ? email : Object.assign({}, email, { read: true }) }); root.accounts = root.accounts.map(function(account) { return Object.assign({}, account, { unread: 0 }) }); root.totalUnread = 0 }
@@ -976,7 +986,7 @@ Panel {
         visible: text.length > 0
         width: parent.width - Style.space(16)
         anchors.horizontalCenter: parent.horizontalCenter
-        text: [root.staleNotice(), root.receptionWarnings(), root.fetchStatus === "syncing" ? "" : root.fetchMessage].filter(function(part) { return part.length > 0 }).join("\n")
+        text: [root.staleNotice(), root.receptionWarnings(), root.fetchStatus === "syncing" || root.needsSetup && root.fetchStatus === "login-required" ? "" : root.fetchMessage].filter(function(part) { return part.length > 0 }).join("\n")
         wrapMode: Text.WordWrap
         color: root.fetchStatus === "login-required" || root.fetchStatus === "unavailable" || root.staleNotice().length > 0 || root.receptionWarnings().length > 0 ? Commons.Color.urgent : Commons.Color.popups.text
         font.family: Style.font.family

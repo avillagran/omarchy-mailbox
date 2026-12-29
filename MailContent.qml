@@ -19,6 +19,7 @@ PanelKeyCatcher {
     : app.viewMode === "split" && width >= Style.space(700) ? 2 : 1
   readonly property bool readerShown: panes > 1 || app.readerOpen
   readonly property bool listShown: panes > 1 || !app.readerOpen
+  readonly property bool setupShown: app.needsSetup && !app.settingsMode
   readonly property real preferencesHeight: top.implicitHeight + Style.space(8) + (settingsLoader.item ? settingsLoader.item.implicitHeight : 0)
 
   function focusKeys() { keyFront.forceActiveFocus() }
@@ -37,7 +38,7 @@ PanelKeyCatcher {
     else if (panes === 1 && app.readerOpen) { if (dx < 0) app.closeReader() }
     else app.cycleAccount(dx)
   }
-  onReturnRequested: { if (!app.settingsMode) { app.returnTriggered = true; app.openSelectedEmail(); Qt.callLater(function() { app.returnTriggered = false }) } }
+  onReturnRequested: { if (setupShown) { setupLoader.item?.next(); return } if (!app.settingsMode) { app.returnTriggered = true; app.openSelectedEmail(); Qt.callLater(function() { app.returnTriggered = false }) } }
   onActivateRequested: {
     if (app.settingsMode || app.returnTriggered) return
     if (readerShown && readerLoader.item) readerLoader.item.page(1)
@@ -92,7 +93,7 @@ PanelKeyCatcher {
 
   Item {
     id: mail
-    visible: !view.app.settingsMode
+    visible: !view.app.settingsMode && !view.setupShown
     anchors { top: top.bottom; topMargin: Style.space(8); left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Style.space(8) }
 
     Loader {
@@ -135,9 +136,17 @@ PanelKeyCatcher {
     }
   }
 
+  Loader {
+    id: setupLoader
+    anchors { top: top.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+    active: view.setupShown && view.app.bridgeStatusKnown || view.setupShown && view.app.bridgeInstallState.length > 0
+    visible: active
+    sourceComponent: MailSetup { app: view.app }
+  }
+
   Row {
     id: hints
-    visible: !view.app.settingsMode
+    visible: !view.app.settingsMode && !view.setupShown
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
     spacing: Style.space(16)
     clip: true

@@ -122,7 +122,12 @@
     "Hide quoted text": "Hide quoted text",
     "Message shortened. Open it in %1 to read the rest.": "Message shortened. Open it in %1 to read the rest.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Only the preview is on this computer. Open the message in %1 once to read it here.",
-    "Select a message to read it.": "Select a message to read it."
+    "Select a message to read it.": "Select a message to read it.",
+    "Connect your browser": "Connect your browser",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.",
+    "Other browser": "Other browser",
+    "Open your mail once": "Open your mail once",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Open each Gmail account or the HEY Imbox so Mailbox can find it."
   },
   "es": {
     "": {
@@ -247,7 +252,12 @@
     "Hide quoted text": "Ocultar texto citado",
     "Message shortened. Open it in %1 to read the rest.": "Mensaje recortado. Ábrelo en %1 para leer el resto.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "En este equipo solo está el resumen. Abre el mensaje una vez en %1 para leerlo aquí.",
-    "Select a message to read it.": "Elige un mensaje para leerlo."
+    "Select a message to read it.": "Elige un mensaje para leerlo.",
+    "Connect your browser": "Conecta tu navegador",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox lee tu correo desde el navegador donde ya iniciaste sesión. Nunca te pide la contraseña.",
+    "Other browser": "Otro navegador",
+    "Open your mail once": "Abre tu correo una vez",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Abre cada cuenta de Gmail o el Imbox de HEY para que Mailbox lo encuentre."
   },
   "pt": {
     "": {
@@ -372,7 +382,12 @@
     "Hide quoted text": "Ocultar texto citado",
     "Message shortened. Open it in %1 to read the rest.": "Mensagem encurtada. Abra no %1 para ler o restante.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Só o resumo está neste computador. Abra a mensagem uma vez no %1 para lê-la aqui.",
-    "Select a message to read it.": "Selecione uma mensagem para ler."
+    "Select a message to read it.": "Selecione uma mensagem para ler.",
+    "Connect your browser": "Conecte seu navegador",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "O Mailbox lê seu e-mail no navegador em que você já entrou. Ele nunca pede sua senha.",
+    "Other browser": "Outro navegador",
+    "Open your mail once": "Abra seu e-mail uma vez",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Abra cada conta do Gmail ou o Imbox do HEY para que o Mailbox o encontre."
   },
   "fr": {
     "": {
@@ -497,7 +512,12 @@
     "Hide quoted text": "Masquer le texte cité",
     "Message shortened. Open it in %1 to read the rest.": "Message raccourci. Ouvrez-le dans %1 pour lire la suite.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Seul l’aperçu est sur cet ordinateur. Ouvrez une fois le message dans %1 pour le lire ici.",
-    "Select a message to read it.": "Sélectionnez un message pour le lire."
+    "Select a message to read it.": "Sélectionnez un message pour le lire.",
+    "Connect your browser": "Connectez votre navigateur",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox lit vos e-mails depuis le navigateur où vous êtes déjà connecté. Il ne demande jamais votre mot de passe.",
+    "Other browser": "Autre navigateur",
+    "Open your mail once": "Ouvrez vos e-mails une fois",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Ouvrez chaque compte Gmail ou l’Imbox de HEY pour que Mailbox les trouve."
   },
   "de": {
     "": {
@@ -622,7 +642,12 @@
     "Hide quoted text": "Zitierten Text ausblenden",
     "Message shortened. Open it in %1 to read the rest.": "Nachricht gekürzt. In %1 öffnen, um den Rest zu lesen.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Nur die Vorschau ist auf diesem Computer. Öffne die Nachricht einmal in %1, um sie hier zu lesen.",
-    "Select a message to read it.": "Wähle eine Nachricht zum Lesen aus."
+    "Select a message to read it.": "Wähle eine Nachricht zum Lesen aus.",
+    "Connect your browser": "Browser verbinden",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox liest deine E-Mails aus dem Browser, in dem du bereits angemeldet bist. Es fragt nie nach deinem Passwort.",
+    "Other browser": "Anderer Browser",
+    "Open your mail once": "Öffne deine E-Mails einmal",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Öffne jedes Gmail-Konto oder die HEY-Imbox, damit Mailbox sie findet."
   },
   "it": {
     "": {
@@ -747,7 +772,12 @@
     "Hide quoted text": "Nascondi testo citato",
     "Message shortened. Open it in %1 to read the rest.": "Messaggio abbreviato. Aprilo in %1 per leggere il resto.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Su questo computer c’è solo l’anteprima. Apri il messaggio una volta in %1 per leggerlo qui.",
-    "Select a message to read it.": "Seleziona un messaggio per leggerlo."
+    "Select a message to read it.": "Seleziona un messaggio per leggerlo.",
+    "Connect your browser": "Collega il browser",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox legge la posta dal browser in cui hai già effettuato l’accesso. Non chiede mai la password.",
+    "Other browser": "Altro browser",
+    "Open your mail once": "Apri la posta una volta",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Apri ogni account Gmail o l’Imbox di HEY perché Mailbox li trovi."
   },
   "nl": {
     "": {
@@ -872,7 +902,12 @@
     "Hide quoted text": "Geciteerde tekst verbergen",
     "Message shortened. Open it in %1 to read the rest.": "Bericht ingekort. Open het in %1 om de rest te lezen.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Alleen het voorbeeld staat op deze computer. Open het bericht één keer in %1 om het hier te lezen.",
-    "Select a message to read it.": "Selecteer een bericht om het te lezen."
+    "Select a message to read it.": "Selecteer een bericht om het te lezen.",
+    "Connect your browser": "Verbind je browser",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox leest je e-mail uit de browser waarin je al bent ingelogd. Het vraagt nooit om je wachtwoord.",
+    "Other browser": "Andere browser",
+    "Open your mail once": "Open je e-mail één keer",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Open elk Gmail-account of de HEY-Imbox zodat Mailbox het kan vinden."
   },
   "pl": {
     "": {
@@ -997,7 +1032,12 @@
     "Hide quoted text": "Ukryj cytowany tekst",
     "Message shortened. Open it in %1 to read the rest.": "Wiadomość skrócona. Otwórz ją w %1, aby przeczytać resztę.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Na tym komputerze jest tylko podgląd. Otwórz wiadomość raz w %1, aby czytać ją tutaj.",
-    "Select a message to read it.": "Wybierz wiadomość, aby ją przeczytać."
+    "Select a message to read it.": "Wybierz wiadomość, aby ją przeczytać.",
+    "Connect your browser": "Połącz przeglądarkę",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox odczytuje pocztę z przeglądarki, w której jesteś już zalogowany. Nigdy nie pyta o hasło.",
+    "Other browser": "Inna przeglądarka",
+    "Open your mail once": "Otwórz pocztę jeden raz",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Otwórz każde konto Gmail lub Imbox HEY, aby Mailbox mógł je znaleźć."
   },
   "ru": {
     "": {
@@ -1122,7 +1162,12 @@
     "Hide quoted text": "Скрыть цитату",
     "Message shortened. Open it in %1 to read the rest.": "Письмо сокращено. Откройте его в %1, чтобы прочитать остальное.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "На этом компьютере есть только фрагмент. Откройте письмо один раз в %1, чтобы читать его здесь.",
-    "Select a message to read it.": "Выберите письмо, чтобы прочитать его."
+    "Select a message to read it.": "Выберите письмо, чтобы прочитать его.",
+    "Connect your browser": "Подключите браузер",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox читает почту из браузера, в котором вы уже вошли в аккаунт. Он никогда не спрашивает пароль.",
+    "Other browser": "Другой браузер",
+    "Open your mail once": "Откройте почту один раз",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Откройте каждый аккаунт Gmail или HEY Imbox, чтобы Mailbox их нашёл."
   },
   "ja": {
     "": {
@@ -1247,7 +1292,12 @@
     "Hide quoted text": "引用文を隠す",
     "Message shortened. Open it in %1 to read the rest.": "メッセージは省略されています。続きは %1 で開いてください。",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "このパソコンにはプレビューのみがあります。%1 で一度開くと、ここで読めます。",
-    "Select a message to read it.": "読むメッセージを選択してください。"
+    "Select a message to read it.": "読むメッセージを選択してください。",
+    "Connect your browser": "ブラウザーを接続",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox は、すでにログインしているブラウザーからメールを読み取ります。パスワードを求めることはありません。",
+    "Other browser": "別のブラウザー",
+    "Open your mail once": "メールを一度開いてください",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox が見つけられるように、各 Gmail アカウントまたは HEY Imbox を開いてください。"
   },
   "ko": {
     "": {
@@ -1372,7 +1422,12 @@
     "Hide quoted text": "인용문 숨기기",
     "Message shortened. Open it in %1 to read the rest.": "메시지가 줄여졌습니다. 나머지는 %1에서 여세요.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "이 컴퓨터에는 미리보기만 있습니다. %1에서 한 번 열면 여기서 읽을 수 있습니다.",
-    "Select a message to read it.": "읽을 메시지를 선택하세요."
+    "Select a message to read it.": "읽을 메시지를 선택하세요.",
+    "Connect your browser": "브라우저 연결",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox는 이미 로그인한 브라우저에서 메일을 읽습니다. 비밀번호를 절대 묻지 않습니다.",
+    "Other browser": "다른 브라우저",
+    "Open your mail once": "메일을 한 번 여세요",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox가 찾을 수 있도록 각 Gmail 계정이나 HEY Imbox를 여세요."
   },
   "zh": {
     "": {
@@ -1497,7 +1552,12 @@
     "Hide quoted text": "隐藏引用内容",
     "Message shortened. Open it in %1 to read the rest.": "邮件已截短。请在 %1 中打开以阅读其余内容。",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "此电脑上只有预览。在 %1 中打开一次后即可在此阅读。",
-    "Select a message to read it.": "选择一封邮件进行阅读。"
+    "Select a message to read it.": "选择一封邮件进行阅读。",
+    "Connect your browser": "连接浏览器",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox 从你已登录的浏览器读取邮件，绝不会索要密码。",
+    "Other browser": "其他浏览器",
+    "Open your mail once": "打开一次邮箱",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "打开每个 Gmail 账号或 HEY Imbox，以便 Mailbox 找到它们。"
   },
   "ar": {
     "": {
@@ -1622,7 +1682,12 @@
     "Hide quoted text": "إخفاء النص المقتبس",
     "Message shortened. Open it in %1 to read the rest.": "تم اختصار الرسالة. افتحها في %1 لقراءة الباقي.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "لا يوجد على هذا الجهاز سوى المعاينة. افتح الرسالة مرة واحدة في %1 لقراءتها هنا.",
-    "Select a message to read it.": "اختر رسالة لقراءتها."
+    "Select a message to read it.": "اختر رسالة لقراءتها.",
+    "Connect your browser": "وصّل متصفحك",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "يقرأ Mailbox بريدك من المتصفح الذي سجّلت الدخول فيه بالفعل. ولا يطلب كلمة مرورك أبدًا.",
+    "Other browser": "متصفح آخر",
+    "Open your mail once": "افتح بريدك مرة واحدة",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "افتح كل حساب Gmail أو HEY Imbox ليتمكن Mailbox من العثور عليه."
   },
   "tr": {
     "": {
@@ -1747,7 +1812,12 @@
     "Hide quoted text": "Alıntılanan metni gizle",
     "Message shortened. Open it in %1 to read the rest.": "İleti kısaltıldı. Kalanını okumak için %1 içinde açın.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Bu bilgisayarda yalnızca önizleme var. Burada okumak için iletiyi bir kez %1 içinde açın.",
-    "Select a message to read it.": "Okumak için bir ileti seçin."
+    "Select a message to read it.": "Okumak için bir ileti seçin.",
+    "Connect your browser": "Tarayıcını bağla",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox, e-postalarını zaten oturum açtığın tarayıcıdan okur. Parolanı asla sormaz.",
+    "Other browser": "Başka tarayıcı",
+    "Open your mail once": "E-postanı bir kez aç",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox’ın bulabilmesi için her Gmail hesabını veya HEY Imbox’ı aç."
   },
   "sv": {
     "": {
@@ -1872,7 +1942,12 @@
     "Hide quoted text": "Dölj citerad text",
     "Message shortened. Open it in %1 to read the rest.": "Meddelandet är förkortat. Öppna det i %1 för att läsa resten.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Bara förhandsvisningen finns på den här datorn. Öppna meddelandet en gång i %1 för att läsa det här.",
-    "Select a message to read it.": "Välj ett meddelande att läsa."
+    "Select a message to read it.": "Välj ett meddelande att läsa.",
+    "Connect your browser": "Anslut din webbläsare",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox läser din e-post från webbläsaren där du redan är inloggad. Den frågar aldrig efter ditt lösenord.",
+    "Other browser": "Annan webbläsare",
+    "Open your mail once": "Öppna din e-post en gång",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Öppna varje Gmail-konto eller HEY Imbox så att Mailbox hittar det."
   },
   "da": {
     "": {
@@ -1997,7 +2072,12 @@
     "Hide quoted text": "Skjul citeret tekst",
     "Message shortened. Open it in %1 to read the rest.": "Beskeden er forkortet. Åbn den i %1 for at læse resten.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Kun forhåndsvisningen er på denne computer. Åbn beskeden én gang i %1 for at læse den her.",
-    "Select a message to read it.": "Vælg en besked for at læse den."
+    "Select a message to read it.": "Vælg en besked for at læse den.",
+    "Connect your browser": "Forbind din browser",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox læser din mail fra den browser, hvor du allerede er logget ind. Den beder aldrig om din adgangskode.",
+    "Other browser": "Anden browser",
+    "Open your mail once": "Åbn din mail én gang",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Åbn hver Gmail-konto eller HEY Imbox, så Mailbox kan finde den."
   },
   "no": {
     "": {
@@ -2122,7 +2202,12 @@
     "Hide quoted text": "Skjul sitert tekst",
     "Message shortened. Open it in %1 to read the rest.": "Meldingen er forkortet. Åpne den i %1 for å lese resten.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Bare forhåndsvisningen er på denne datamaskinen. Åpne meldingen én gang i %1 for å lese den her.",
-    "Select a message to read it.": "Velg en melding for å lese den."
+    "Select a message to read it.": "Velg en melding for å lese den.",
+    "Connect your browser": "Koble til nettleseren",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox leser e-posten din fra nettleseren der du allerede er logget inn. Den ber aldri om passordet ditt.",
+    "Other browser": "Annen nettleser",
+    "Open your mail once": "Åpne e-posten én gang",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Åpne hver Gmail-konto eller HEY Imbox slik at Mailbox finner den."
   },
   "fi": {
     "": {
@@ -2247,7 +2332,12 @@
     "Hide quoted text": "Piilota lainattu teksti",
     "Message shortened. Open it in %1 to read the rest.": "Viestiä on lyhennetty. Lue loput avaamalla se: %1.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "Tällä tietokoneella on vain esikatselu. Avaa viesti kerran, niin voit lukea sen täällä: %1.",
-    "Select a message to read it.": "Valitse luettava viesti."
+    "Select a message to read it.": "Valitse luettava viesti.",
+    "Connect your browser": "Yhdistä selaimesi",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox lukee sähköpostisi selaimesta, johon olet jo kirjautunut. Se ei koskaan kysy salasanaasi.",
+    "Other browser": "Muu selain",
+    "Open your mail once": "Avaa sähköpostisi kerran",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Avaa jokainen Gmail-tili tai HEY Imbox, jotta Mailbox löytää sen."
   },
   "cs": {
     "": {
@@ -2372,6 +2462,11 @@
     "Hide quoted text": "Skrýt citovaný text",
     "Message shortened. Open it in %1 to read the rest.": "Zpráva je zkrácená. Zbytek si přečtete po otevření v %1.",
     "Only the preview is on this computer. Open the message in %1 once to read it here.": "V tomto počítači je jen náhled. Otevřete zprávu jednou v %1 a pak ji přečtete tady.",
-    "Select a message to read it.": "Vyberte zprávu, kterou chcete číst."
+    "Select a message to read it.": "Vyberte zprávu, kterou chcete číst.",
+    "Connect your browser": "Připojte prohlížeč",
+    "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox čte poštu z prohlížeče, ve kterém už jste přihlášeni. Nikdy se neptá na heslo.",
+    "Other browser": "Jiný prohlížeč",
+    "Open your mail once": "Jednou otevřete poštu",
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Otevřete každý účet Gmail nebo HEY Imbox, aby je Mailbox našel."
   }
 }

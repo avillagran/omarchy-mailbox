@@ -41,7 +41,7 @@ In Preferences, use the trash button beside an account and confirm **Remove acco
 omarchy plugin add https://github.com/avillagran/omarchy-mailbox --enable
 ```
 
-Open Mailbox preferences from the bar and pick your browser:
+Click Mailbox in the bar. While no mail has arrived yet, it shows one button to connect your default browser; **Other browser** lists the rest, and they stay available in Mailbox preferences:
 
 - **Install in Chromium** or **Install in Brave** registers the per-user host, adds the bundled extension to that browser's user flags file, and finishes after you quit and reopen the browser. No Developer mode is needed.
 - **Set up Chrome** registers the per-user host and opens a small Mailbox window beside Chrome for the one manual step Google Chrome requires. Chrome ignores `--load-extension` and has no per-user external registration on Linux, so the extension is added from Chrome's own Extensions page. The window has a button that opens Chrome (with `chrome://extensions` on the clipboard to paste), asks you to turn on **Developer mode**, and offers a **Mailbox Local Bridge** tile to drag onto the page (or a button that shows the `bridge-extension/source` folder for **Load unpacked**). Each step is ticked off from Chrome's own profile state. It runs as your user and never asks for a password.
