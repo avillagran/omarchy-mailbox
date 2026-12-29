@@ -1,6 +1,6 @@
 # Mailbox
 
-Mailbox is an Omarchy Quickshell bar plugin that shows Gmail and HEY unread counts, account badges, message previews, and locally cached conversation text from your browser sessions. Gmail unread previews are also checked in the background without opening Gmail. It does not use OAuth, request an email password, or keep a separate email session.
+Mailbox is an Omarchy Quickshell bar plugin that shows Gmail and HEY unread counts, account badges, message previews, and the full text and pictures of the Gmail messages you open, all through your browser sessions. Gmail unread previews are also checked in the background without opening Gmail. It does not use OAuth, request an email password, or keep a separate email session.
 
 ## Preview
 
@@ -12,12 +12,13 @@ The preview uses fictional `.test` accounts and sample messages; it contains no 
 
 - Automatic Gmail multi-account discovery and HEY account discovery from verified open pages.
 - Rotating unread badge in the Omarchy bar and a combined inbox in three views: compact popup, two-pane popup or window.
-- Message reader with folded conversations and quoted text, and a reply box that hands your text to Gmail or HEY.
+- Message reader with the full text, attached pictures, folded conversations and quoted text, and a reply box that hands your text to Gmail or HEY.
+- Picture viewer with zoom, for attached pictures and, after a click, for the ones a newsletter links to.
 - Direct links that open the selected Gmail or HEY conversation rather than the generic Inbox.
-- Gmail background checks every minute using the read-only Atom feed and the existing browser session; no Gmail tab is opened. Feed availability depends on the account and session. The feed returns unread previews (normally up to 20 entries), not full conversation bodies.
+- Gmail background checks every minute using the read-only Atom feed and the existing browser session; no Gmail tab is opened. Feed availability depends on the account and session. The feed returns unread previews (normally up to 20 entries), not full conversation bodies; those are requested when you open a message.
 - Local desktop-notification ingestion when the provider delivers a notification, including with tabs closed. This fallback does not itself subscribe to Gmail Push.
 - Per-account reception status in Preferences and warnings in the panel: verified recent background checks, sign-in required, network/timeout errors, account mismatch, stale, or unverified. Notification permission alone never earns a green check. HEY background reception remains unverified.
-- Optional plain-text body cache for conversations the user has already opened; enabled by default and bounded to the configured per-account message limit.
+- Optional plain-text body cache for conversations you have opened here, in Gmail or in HEY; enabled by default and bounded to the configured per-account message limit.
 - Semantic account colors that update immediately with the active Omarchy theme.
 - Local “Mark as read” tranquility state that never modifies email remotely.
 - Configurable `SUPER+SHIFT+<letter>` shortcut and full keyboard navigation.
@@ -26,7 +27,7 @@ The preview uses fictional `.test` accounts and sample messages; it contains no 
 ## Requirements
 
 - Omarchy Quattro with the plugin-enabled Quickshell shell.
-- Node.js, Python 3 (standard-library XML parser), and `xdg-settings` from the standard Omarchy environment.
+- Node.js, Python 3 (standard library only), and `xdg-settings` from the standard Omarchy environment.
 - Chromium, Brave, or Google Chrome with an existing Gmail or HEY session.
 
 Everything runs as the desktop user. Mailbox never asks for administrator access, never changes system browser policies, and never downloads anything during setup. The browser bridge is a bundled extension plus a per-user Native Messaging host, registered the same way Omarchy registers its own Chromium extensions: a `NativeMessagingHosts` manifest in the browser's user configuration and, for Chromium and Brave, a `--load-extension` entry in the user's own `~/.config/chromium-flags.conf` or `~/.config/brave-flags.conf`.
@@ -48,7 +49,7 @@ Click Mailbox in the bar. While no mail has arrived yet, it shows one button to 
 
 Then open each Gmail account and the HEY Imbox normally. Mailbox discovers those pages without asking for email credentials or copying browser cookies.
 
-After a plugin update, quit and reopen Chromium or Brave; in Chrome click **Reload** on the Mailbox Local Bridge card in the Extensions page. Refresh the mail pages afterwards. If the browser profile changes, check that profile too. Do not move or delete the installed plugin directory while the extension is loaded. If Mailbox warns about a legacy system registration from an earlier release, ask an administrator to remove that root-owned file first; a system-enforced registration overrides the user's copy and Mailbox never modifies system directories.
+After a plugin update the extension notices its new version within a minute and restarts itself. If Mailbox still reports the old one, quit and reopen Chromium or Brave, or click **Reload** on the Mailbox Local Bridge card in Chrome's Extensions page. Refresh the mail pages afterwards. If the browser profile changes, check that profile too. Do not move or delete the installed plugin directory while the extension is loaded. If Mailbox warns about a legacy system registration from an earlier release, ask an administrator to remove that root-owned file first; a system-enforced registration overrides the user's copy and Mailbox never modifies system directories.
 
 ## Usage
 
@@ -60,7 +61,10 @@ After a plugin update, quit and reopen Chromium or Brave; in Chrome click **Relo
 - Click a message, or press `SPACE`, to read it. Reading here never marks it as read in Gmail or HEY. The latest message of a conversation is open and the earlier ones are folded; quoted text is folded behind **Show quoted text**.
 - Press `UP` or `DOWN` to select another message, `LEFT` or `RIGHT` (or `TAB`) to change account. In Compact, `LEFT` goes from the message back to the list.
 - Press `SPACE` or `PAGE DOWN` to page through the open message, `SHIFT+SPACE` or `PAGE UP` to go back, `HOME` and `END` to jump. Select text with the mouse and press `CTRL+C` to copy it.
-- When only a preview is stored on this computer, the reader says so and offers to open the conversation in its provider. Messages over 60,000 characters are shortened, with the same offer.
+- Opening a Gmail message loads its full text through the browser, usually in under a second and without a Gmail tab. The browser has to be running; when it is closed or does not answer, the reader says so, keeps the preview and offers **Try again** and **Open in Gmail**. HEY shows the conversations you have opened in its page.
+- Attached pictures appear below the text. Pictures a message links to, as in a newsletter, stay hidden until you press **Show images**, because loading them can tell the sender that you opened the message. Other attachments are listed by name and open in Gmail.
+- Click a picture to open the viewer: `LEFT` and `RIGHT` change picture, the wheel or `+` and `-` zoom, `0` fits it again, drag to move, and `ESC` returns to the message.
+- Messages over 60,000 characters are shortened, with an offer to open the conversation in its provider.
 - Press `R` to reply to the selected message. Mailbox saves what you type as a local draft while you write. **Reply in Gmail** (or `CTRL+ENTER`) opens that conversation in the matching account with the reply box already filled; you review it and press **Send** there. Mailbox never sends mail. For HEY, and whenever the reply box cannot be filled, the text is on the clipboard to paste. `ESC` closes the box and keeps the draft. The reply editor accepts up to 60,000 characters. Paste with `CTRL+V` or `SHIFT+INSERT` (plain text, at most 64 KiB, with a two-second deadline). Settings accept typed keys only. Native text controls remain read-only; middle-click paste, drops and input methods do not insert text. A disconnected Gmail account opens its known numeric slot, or Gmail without selecting an account when the slot is unknown; no email address is passed to the browser.
 - Press `ENTER` to open the selected conversation in its email provider.
 - Press `,` to open preferences and `LEFT` or `ESC` to return to the inbox. `ESC` goes back one step at a time: the reply box, the message, then the popup. It never closes the window view.
@@ -68,13 +72,17 @@ After a plugin update, quit and reopen Chromium or Brave; in Chrome click **Relo
 
 ## Local data and privacy
 
-Mailbox reads only `https://mail.google.com/*` and `https://app.hey.com/*` pages through its local extension. The extension sends snapshots to `io.github.avillagran.mailbox`, a Native Messaging host on the same machine. The extension also requests `https://mail.google.com/mail/u/<slot>/feed/atom` in the background with Chrome’s existing session. It never extracts cookies or opens hidden mail tabs. Responses are capped at 256 KiB and seven seconds, redirects are refused, and the account identity must match before mail is cached. Feed checks cannot enable Gmail’s own notification settings and are independent of Gmail desktop notifications. Google documents the feed for Workspace accounts; other accounts may reject it and will show an explicit error. Mailbox does not transmit mail data to an external service. Links opened from the panel are limited to `https://mail.google.com/` and `https://app.hey.com/` addresses, and all email text is rendered as plain text.
+Mailbox reads only `https://mail.google.com/*` and `https://app.hey.com/*` pages through its local extension. The extension sends snapshots to `io.github.avillagran.mailbox`, a Native Messaging host on the same machine. The extension also requests `https://mail.google.com/mail/u/<slot>/feed/atom` in the background with Chrome’s existing session. It never extracts cookies or opens hidden mail tabs. Responses are capped at 256 KiB and seven seconds, redirects are refused, and the account identity must match before mail is cached. Feed checks cannot enable Gmail’s own notification settings and are independent of Gmail desktop notifications. Google documents the feed for Workspace accounts; other accounts may reject it and will show an explicit error. 
 
-Preferences are stored in `~/.config/omarchy/mailbox.json`. Reply drafts are stored as plain text in `~/.local/state/omarchy/mailbox/drafts/` (user-only permissions) until you discard them. Bounded message previews and optional plain-text conversation bodies are stored in `~/.cache/omarchy/mailbox/` with user-only permissions. Full bodies are captured only after the user opens the conversation in Gmail or HEY; Mailbox never opens hidden conversations to collect them because that could change remote read state. Disable **Download email content** to purge cached bodies.
+When you open a Gmail message, the extension requests that conversation's print page (`https://mail.google.com/mail/u/<slot>/?ui=2&view=pt`) with the same session, limited in size and to twelve seconds. Gmail does not mark a message as read when its print page is requested, and the page is parsed as data: its scripts never run and its markup is never shown. The account named in the page must match. Attached pictures come from Gmail itself. Linked pictures are requested only after **Show images**, only from Google's own image proxy and without your session. Every picture is decoded inside the browser's sandbox and redrawn at a bounded size; Mailbox stores and shows that new copy, never the original file. To answer without delay, one small process per browser profile waits for the panel's request and ends with the browser.
+
+Mailbox does not transmit mail data to an external service. Links opened from the panel are limited to `https://mail.google.com/` and `https://app.hey.com/` addresses, and all email text is rendered as plain text.
+
+Preferences are stored in `~/.config/omarchy/mailbox.json`. Reply drafts are stored as plain text in `~/.local/state/omarchy/mailbox/drafts/` (user-only permissions) until you discard them. Bounded message previews and optional plain-text conversation bodies are stored in `~/.cache/omarchy/mailbox/` with user-only permissions. Full bodies are stored only for conversations you open, here or in the provider's page; Mailbox never collects them in advance. Redrawn pictures are kept in the `images` folder of that cache, at most 100 MB with the oldest removed first. Disabling **Download email content** purges cached bodies and pictures. Removing an account deletes its bodies and clears the picture copies, which are made again when needed.
 
 Reply text and account addresses are passed to Mailbox helpers and to `wl-copy` over standard input, never as command-line arguments, so other local accounts cannot read them from the process list.
 
-The extension permissions are limited to Native Messaging, tabs, scripting, alarms, `https://mail.google.com/*`, and `https://app.hey.com/*`. The plugin and extension execute as unsandboxed local code, like other Omarchy plugins, so review the source and declared capabilities before installation.
+The extension permissions are limited to Native Messaging, tabs, scripting, alarms, `https://mail.google.com/*`, `https://app.hey.com/*`, and `https://*.googleusercontent.com/*`, where Google serves attachments and its image proxy. The plugin and extension execute as unsandboxed local code, like other Omarchy plugins, so review the source and declared capabilities before installation.
 
 ## External dependencies and browser setup
 

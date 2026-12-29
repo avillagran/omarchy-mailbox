@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readJson, readStdinJson } = require(path.join(__dirname, 'mailbox-bounded-read.js'));
+const { canonicalThread, decimalThread } = require('./mailbox-threads.js');
 
 const DRAFTS_DIR = path.join(os.homedir(), '.local', 'state', 'omarchy', 'mailbox', 'drafts');
 const MAX_INPUT_BYTES = 512 * 1024;
@@ -32,7 +33,7 @@ function replyUrl(request) {
     return /^https:\/\/app\.hey\.com\/[A-Za-z0-9/_-]{1,256}$/.test(url) ? url : '';
   }
   const index = /^[0-9]{1,3}$/.test(String(request.index || '')) ? String(request.index) : '0';
-  const threadId = String(request.threadId || '');
+  const threadId = canonicalThread(request.threadId);
   return /^[A-Za-z0-9_-]{1,128}$/.test(threadId) ? `https://mail.google.com/mail/u/${index}/#inbox/${threadId}` : '';
 }
 // Replace a user-owned file atomically: random temp name, O_EXCL|O_NOFOLLOW, no symlinked target.
@@ -64,12 +65,20 @@ function readRequest() {
 function loadDraft(id) {
   try { return readJson(draftFile(id), MAX_DRAFT_BYTES); } catch (_) { return null; }
 }
+// Drafts written before threads had one name may be stored under the feed's
+// decimal number. They are read from there and move on the next save.
+function draftIds(request) {
+  const account = String(request.account || '').slice(0, 320), decimal = decimalThread(request.threadId);
+  return [canonicalThread(request.threadId), ...(decimal ? [decimal] : [])].map(threadId => draftId(account, threadId));
+}
+function findDraft(request) { return draftIds(request).map(loadDraft).find(Boolean) || null; }
+function removeDrafts(ids) { for (const id of ids) fs.rmSync(draftFile(id), { force: true }); }
 function saveDraft(request, extra = {}) {
   const account = String(request.account || '').slice(0, 320);
-  const threadId = String(request.threadId || '').slice(0, 256);
+  const threadId = canonicalThread(request.threadId);
   if (!account || !threadId) throw new Error('A reply needs an account and a thread');
   const id = draftId(account, threadId);
-  const previous = loadDraft(id) || {};
+  const previous = findDraft(request) || {};
   const draft = {
     schemaVersion: 1, id, account, threadId,
     provider: request.provider === 'hey' ? 'hey' : 'gmail',
@@ -84,6 +93,7 @@ function saveDraft(request, extra = {}) {
   };
   ensureDir();
   atomicWrite(draftFile(id), JSON.stringify(draft));
+  removeDrafts(draftIds(request).slice(1));
   return draft;
 }
 
@@ -97,7 +107,7 @@ function listDrafts() {
     }
   } finally { dir.closeSync(); }
   return names.map(loadDraft).filter(draft => draft && String(draft.text || '').trim())
-    .map(draft => ({ account: draft.account, threadId: draft.threadId, savedAt: Number(draft.savedAt || 0) }));
+    .map(draft => ({ account: draft.account, threadId: canonicalThread(draft.threadId), savedAt: Number(draft.savedAt || 0) }));
 }
 
 async function main() {
@@ -105,13 +115,13 @@ async function main() {
   if (command === 'list') { console.log(JSON.stringify({ drafts: listDrafts() })); return; }
   const request = await readRequest();
   if (command === 'load') {
-    const draft = loadDraft(draftId(String(request.account || ''), String(request.threadId || '')));
+    const draft = findDraft(request);
     console.log(JSON.stringify(draft ? { text: draft.text, savedAt: draft.savedAt, handedOffAt: draft.handedOffAt } : {}));
   } else if (command === 'save') {
     const draft = saveDraft(request);
     console.log(JSON.stringify({ id: draft.id, savedAt: draft.savedAt }));
   } else if (command === 'discard') {
-    fs.rmSync(draftFile(draftId(String(request.account || ''), String(request.threadId || ''))), { force: true });
+    removeDrafts(draftIds(request));
     console.log(JSON.stringify({ discarded: true }));
   } else if (command === 'open') {
     const draft = saveDraft(request, { handedOffAt: Date.now() });

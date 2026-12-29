@@ -20,7 +20,7 @@ skipped = 0
 
 def views():
   """The files that draw the mail: list, reader, reply box, sidebar and frame."""
-  return {path.name: path.read_text() for path in [*ROOT.glob("Mail*.qml"), ROOT / "ReplyDock.qml"]}
+  return {path.name: path.read_text() for path in [*ROOT.glob("Mail*.qml"), ROOT / "ReplyDock.qml", ROOT / "ImageViewer.qml"]}
 
 
 def check(name, condition, detail=""):
@@ -87,7 +87,8 @@ def test_static_files():
   rich = [name for name, source in views().items() for block in re.findall(r"\b(?:TextEdit|KeyboardEditor) \{.*?\n\s*\}", source, re.S) if "RichText" in block or "MarkdownText" in block or "AutoText" in block]
   check("message bodies never render as markup", not rich and "textFormat: TextEdit.PlainText" in views()["MailReader.qml"], ", ".join(rich))
   check("message bodies cannot be edited or pasted into", "readOnly: true" in views()["MailReader.qml"])
-  check("views load no remote or message-supplied image", not any(re.search(r"\b(Image|AnimatedImage|WebView|WebEngineView)\s*\{", source) for source in views().values()))
+  sources = [line.strip() for text in views().values() for line in text.splitlines() if re.match(r"\s*(?:source|icon\.source):", line)]
+  check("views load pictures only from the private cache", all(line.startswith(("source: tile.ready ? \"file://\" + tile.picture.path", "source: viewer.picture ? \"file://\" + viewer.picture.path")) for line in sources) and len(sources) == 2, str(sources))
   check("panel opens only provider URLs from bridge data", "safeInboxUrl" in (ROOT / "bin/mailbox-bridge-host.js").read_text() and "mail\\.google\\.com|app\\.hey\\.com" in (ROOT / "bin/mailbox.js").read_text())
   # Omarchy 4.5 made the bar window span the whole screen; a copied 4.0 panel
   # measured the bar from that window and dropped to the bottom of the screen.
@@ -110,7 +111,7 @@ def test_i18n():
   setup = (ROOT / "MailSetup.qml").read_text()
   check("an empty first run offers the browser setup", "MailSetup { app: view.app }" in (ROOT / "MailContent.qml").read_text() and "app.installBridge(" in setup and "app.installFlagsBridge(" in setup)
   check("i18n has 19 locales", len(catalog) == 19, str(sorted(catalog)))
-  check("i18n has 125 message IDs", len(keys) == 125, str(len(keys)))
+  check("i18n has 131 message IDs", len(keys) == 131, str(len(keys)))
   check("automatic Brave setup is localized", catalog["es"]["Install in Brave"] == "Instalar en Brave")
   check("configured status copy is localizable", "Extension %1 is configured; confirm it in the browser." in english)
   check("guided browser setup is localized", "Set up Chrome" in english and "Quit and reopen %1 to activate Mailbox Local Bridge." in english and "Drag Mailbox onto the page" in english and catalog["es"]["Turn on Developer mode"] == "Activa el Modo de desarrollador")
@@ -235,7 +236,7 @@ def test_marketplace_structure():
   check("marketplace sees exactly one root plugin manifest", marketplace_manifests == [ROOT / "manifest.json"], str(marketplace_manifests))
   check("marketplace plugin ID is namespaced and non-reserved", manifest["id"].startswith("io.github.avillagran.") and not manifest["id"].startswith("omarchy."))
   check("plugin version advances with the Gmail compose loop fix", manifest["version"] == "0.0.10", manifest["version"])
-  check("extension version advances with the compose loop fix", json.loads((ROOT / "bridge-extension/source/manifest.json").read_text())["version"] == "0.0.9")
+  check("extension version advances with reading on request", json.loads((ROOT / "bridge-extension/source/manifest.json").read_text())["version"] == "0.1.0")
   check("README documents Gmail and HEY support", "Gmail and HEY" in readme and "https://app.hey.com/*" in readme)
   check("marketplace root README documents installation", "## Installation" in readme and "omarchy plugin add" in readme)
   check("marketplace root README documents removal", "## Removal" in readme and "omarchy plugin remove" in readme)
@@ -713,7 +714,7 @@ def test_browser_installer():
       EXTENSION_ID: {"path": str(ROOT / "bridge-extension/source"), "location": 8}
     }}}))
     chromium_loaded = json.loads(run(["node", str(ROOT / "bin/mailbox-bridge-status.js"), "--chromium"], env=status_env).stdout)
-    check("command-line Chromium extension reports active without a cached manifest or state field", chromium_loaded["installed"] and chromium_loaded["upToDate"] and chromium_loaded["loadedVersion"] == "0.0.9", str(chromium_loaded))
+    check("command-line Chromium extension reports active without a cached manifest or state field", chromium_loaded["installed"] and chromium_loaded["upToDate"] and chromium_loaded["loadedVersion"] == "0.1.0", str(chromium_loaded))
     (chromium_profile / "Preferences").write_text(json.dumps({"extensions": {"settings": {
       EXTENSION_ID: {"path": str(ROOT / "bridge-extension/source"), "location": 8, "state": 1}
     }}}))
@@ -840,9 +841,11 @@ def test_guided_browser_setup():
     result = run(["node", str(helper), "--chrome", "toString"], env=env)
     check("guided setup rejects unknown pages", result.returncode != 0, result.stdout)
     gui.unlink()
+    clip.unlink()
     result = run(["node", str(helper), "--brave"], env=env)
-    for _ in range(20):
-      if gui.exists(): break
+    # The stand-in clipboard writes late; the folder must outlive it.
+    for _ in range(60):
+      if gui.exists() and clip.exists() and clip.stat().st_size: break
       time.sleep(0.05)
     check("guided Brave setup selects Brave regardless of default browser", result.returncode == 0 and gui.exists() and "brave-browser.desktop" in gui.read_text(), result.stderr)
 
@@ -1085,7 +1088,7 @@ console.log('ok');
 
 
 def main():
-  for command in (["python3", str(ROOT / "tests/test_feed.py")], ["python3", str(ROOT / "tests/test_accounts.py")], ["python3", str(ROOT / "tests/test_account_process.py")], ["python3", str(ROOT / "tests/test_keybind_preservation.py")], ["node", str(ROOT / "tests/background-feed.cjs")]):
+  for command in (["python3", str(ROOT / "tests/test_feed.py")], ["python3", str(ROOT / "tests/test_accounts.py")], ["python3", str(ROOT / "tests/test_account_process.py")], ["python3", str(ROOT / "tests/test_keybind_preservation.py")], ["python3", str(ROOT / "tests/test_reading.py")], ["node", str(ROOT / "tests/background-feed.cjs")]):
     result = run(command)
     check("background reception behavioral checks", result.returncode == 0, result.stdout + result.stderr)
   test_safe_paste_and_account_launch()

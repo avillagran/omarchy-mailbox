@@ -27,24 +27,26 @@ PanelKeyCatcher {
 
   blocked: !!readerLoader.item && app.replyOpen && !keyFront.activeFocus
   onCloseRequested: {
-    if (app.replyOpen && !app.settingsMode) app.closeReply()
+    if (app.viewerOpen) app.closeViewer()
+    else if (app.replyOpen && !app.settingsMode) app.closeReply()
     else if (app.settingsMode) app.showInbox()
     else if (panes === 1 && app.readerOpen) app.closeReader()
     else if (!windowed) app.close()
   }
   onMoveRequested: function(dx, dy) {
+    if (viewerLoader.item) { if (dx) viewerLoader.item.step(dx); else viewerLoader.item.zoomBy(dy < 0 ? 1.5 : 1 / 1.5); return }
     if (app.settingsMode) { if (dx < 0) app.showInbox(); return }
     if (dy !== 0) app.moveEmail(dy)
     else if (panes === 1 && app.readerOpen) { if (dx < 0) app.closeReader() }
     else app.cycleAccount(dx)
   }
-  onReturnRequested: { if (setupShown) { setupLoader.item?.next(); return } if (!app.settingsMode) { app.returnTriggered = true; app.openSelectedEmail(); Qt.callLater(function() { app.returnTriggered = false }) } }
+  onReturnRequested: { if (app.viewerOpen) return; if (setupShown) { setupLoader.item?.next(); return } if (!app.settingsMode) { app.returnTriggered = true; app.openSelectedEmail(); Qt.callLater(function() { app.returnTriggered = false }) } }
   onActivateRequested: {
-    if (app.settingsMode || app.returnTriggered) return
+    if (app.settingsMode || app.returnTriggered || app.viewerOpen) return
     if (readerShown && readerLoader.item) readerLoader.item.page(1)
     else app.readEmail(app.selectedEmailIndex)
   }
-  onTabRequested: function(direction) { if (!app.settingsMode) app.cycleAccount(direction) }
+  onTabRequested: function(direction) { if (!app.settingsMode && !app.viewerOpen) app.cycleAccount(direction) }
   onTextKey: function(text) {
     if (app.settingsMode && (text.toLowerCase() === "i" || text.toLowerCase() === "h")) app.showInbox()
     else if (!app.settingsMode && text === ",") app.showSettings()
@@ -57,6 +59,14 @@ PanelKeyCatcher {
     focus: true
     Keys.onPressed: function(event) {
       if (view.app.settingsMode) return
+      if (viewerLoader.item) {
+        if (event.text === "+" || event.text === "=") viewerLoader.item.zoomBy(1.5)
+        else if (event.text === "-") viewerLoader.item.zoomBy(1 / 1.5)
+        else if (event.text === "0") viewerLoader.item.zoom = 1
+        else return
+        event.accepted = true
+        return
+      }
       var reader = view.readerShown ? readerLoader.item : null
       var plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
       if (event.key === Qt.Key_Space && (event.modifiers & Qt.ShiftModifier)) { if (reader) reader.page(-1); event.accepted = true }
@@ -142,6 +152,15 @@ PanelKeyCatcher {
     active: view.setupShown && view.app.bridgeStatusKnown || view.setupShown && view.app.bridgeInstallState.length > 0
     visible: active
     sourceComponent: MailSetup { app: view.app }
+  }
+
+  Loader {
+    id: viewerLoader
+    z: 1
+    anchors.fill: parent
+    active: view.app.viewerOpen && !view.app.settingsMode
+    visible: active
+    sourceComponent: ImageViewer { app: view.app }
   }
 
   Row {

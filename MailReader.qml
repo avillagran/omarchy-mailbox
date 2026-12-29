@@ -18,6 +18,9 @@ Item {
   // The text the reader has a selection in, for Ctrl+C.
   property var selectionOwner: null
 
+  readonly property string loadState: app.fetcher.stateOf(mail)
+  readonly property bool failed: loadState.length > 0 && loadState !== "loading"
+  readonly property bool loadable: app.fetcher.supported(mail)
   readonly property string mailKey: app.emailKey(mail)
   onMailKeyChanged: { folded = ({}); selectionOwner = null; flick.contentY = 0 }
 
@@ -190,6 +193,7 @@ Item {
               }
               TextEdit {
                 id: letterText
+                visible: text.length > 0
                 textFormat: TextEdit.PlainText
                 readOnly: true
                 activeFocusOnPress: false
@@ -217,6 +221,7 @@ Item {
                 fontSize: Style.font.bodySmall
                 onClicked: letter.quotedShown = !letter.quotedShown
               }
+              MailPictures { width: parent.width; app: reader.app; mail: reader.mail; message: part.message }
               Text {
                 textFormat: Text.PlainText
                 visible: letter.content.shortened
@@ -287,13 +292,21 @@ Item {
             Text {
               textFormat: Text.PlainText
               width: parent.width
-              text: reader.mail && reader.mail.bodyState === "too-large" ? reader.app.t("bodyTooLarge") : reader.app.tf("Only the preview is on this computer. Open the message in %1 once to read it here.", [reader.provider])
+              text: reader.mail && reader.mail.bodyState === "too-large" || reader.loadState === "too-large" ? reader.app.t("bodyTooLarge")
+                : !reader.loadable ? reader.app.tf("Only the preview is on this computer. Open the message in %1 once to read it here.", [reader.provider])
+                : reader.loadState === "browser-closed" ? reader.app.tf("Open %1 to load this message here.", [reader.app.browserDisplayName(reader.app.bridgeBrowserTarget || reader.app.bridgeDefaultBrowser)])
+                : reader.failed ? reader.app.t("The message could not be loaded.") : reader.app.t("Loading the message…")
               color: reader.app.softText
               font.family: Style.font.family
               font.pixelSize: Style.font.body
               wrapMode: Text.WordWrap
             }
-            Button { iconText: "󰏌"; text: reader.app.tf("Open in %1", [reader.provider]); bordered: true; onClicked: reader.app.openSelectedEmail() }
+            Row {
+              visible: !reader.loadable || reader.failed
+              spacing: Style.space(8)
+              Button { visible: reader.loadable; iconText: "󰑐"; text: reader.app.t("Try again"); bordered: true; onClicked: reader.app.fetcher.retry() }
+              Button { iconText: "󰏌"; text: reader.app.tf("Open in %1", [reader.provider]); bordered: true; onClicked: reader.app.openSelectedEmail() }
+            }
           }
         }
       }

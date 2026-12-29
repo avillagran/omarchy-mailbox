@@ -231,8 +231,10 @@ Panel {
   }
   readonly property int draftCount: root.emails.filter(root.hasDraft).length
   function emailParts(email) {
-    var parts = email && email.body && Array.isArray(email.body.messages) ? email.body.messages : []
-    return parts.filter(function(part) { return part && part.text })
+    var body = mailFetcher.bodyOf(email)
+    var parts = body && Array.isArray(body.messages) ? body.messages : []
+    // "at" keeps the place in the stored conversation, which pictures refer to.
+    return parts.map(function(part, index) { return Object.assign({}, part, { at: index }) }).filter(function(part) { return part.text || (part.images || []).length || (part.files || []).length })
   }
   function recipientLine(email) {
     var account = root.accountFor(email && email.account)
@@ -724,8 +726,8 @@ Panel {
     if (current < 0) current = 0
     root.selectAccount(tabs[(current + direction + tabs.length) % tabs.length])
   }
-  function setDownloadBodies(enabled) { root.downloadBodies = enabled; root.bodySettingsState = root.t("saving"); bodySettingsProc.command = ["node", root.settingsBin, "set-download-bodies", enabled ? "true" : "false"]; bodySettingsProc.running = true }
-  function clearBodies() { root.bodySettingsState = root.t("clearingBodies"); bodySettingsProc.command = ["node", root.settingsBin, "clear-bodies"]; bodySettingsProc.running = true }
+  function setDownloadBodies(enabled) { if (!enabled) mailFetcher.forget(); root.downloadBodies = enabled; root.bodySettingsState = root.t("saving"); bodySettingsProc.command = ["node", root.settingsBin, "set-download-bodies", enabled ? "true" : "false"]; bodySettingsProc.running = true }
+  function clearBodies() { mailFetcher.forget(); root.bodySettingsState = root.t("clearingBodies"); bodySettingsProc.command = ["node", root.settingsBin, "clear-bodies"]; bodySettingsProc.running = true }
   function saveShortcut(value) {
     var key = String(value || "").trim().toUpperCase()
     if (!/^[A-Z]$/.test(key)) { root.shortcutState = root.t("useOneLetter"); return }
@@ -800,6 +802,20 @@ Panel {
   }
 
   ChromeGuide { id: chromeGuide; panel: root }
+
+  // The message on screen, its text and its pictures.
+  property alias fetcher: mailFetcher
+  MailFetcher { id: mailFetcher; app: root }
+  readonly property bool reading: root.opened && !root.settingsMode && !!root.content && root.content.readerShown && !!root.currentEmail
+  onReadingChanged: mailFetcher.want()
+  onCurrentEmailChanged: { mailFetcher.want(); if (root.viewerOpen && root.emailKey(root.currentEmail) !== root.emailKey(root.viewerMail)) root.closeViewer() }
+  property bool viewerOpen: false
+  property var viewerMail: null
+  property var viewerPictures: []
+  property int viewerIndex: 0
+  function viewPictures(email, pictures, index) { root.viewerMail = email; root.viewerPictures = pictures; root.viewerIndex = index; root.viewerOpen = true; root.focusKeys() }
+  function closeViewer() { root.viewerOpen = false; root.viewerPictures = []; root.focusKeys() }
+
   Component.onCompleted: shortcutLoadProc.running = true
 
   // Shared by the popup and the window. Each is built only where it shows.

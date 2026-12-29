@@ -7,6 +7,7 @@ const path = require('path');
 const { readText, readJson, readStdinJson, LIMITS } = require(path.join(__dirname, 'mailbox-bounded-read.js'));
 const { spawnSync } = require('child_process');
 const { removedAccounts } = require('./mailbox-accounts.js');
+const images = require('./mailbox-images.js');
 
 const file = path.join(os.homedir(), '.config', 'omarchy', 'mailbox.json');
 const colors = new Set(['accent', 'urgent', 'foreground', 'muted', 'red', 'yellow', 'orange', 'green', 'cyan', 'blue', 'magenta', 'brown']);
@@ -57,6 +58,7 @@ function write(value) {
   atomicWrite(file, JSON.stringify(value, null, 2) + '\n');
 }
 function purgeBodies() {
+  images.clear();
   const bridge = path.join(os.homedir(), '.cache', 'omarchy', 'mailbox', 'bridge.json');
   try {
     const data = readJson(bridge, LIMITS.cache);
@@ -71,6 +73,7 @@ function initials(value) {
   return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
 }
 function purgeRemovedAccounts(removed) {
+  images.clear();
   const root = path.join(os.homedir(), '.cache', 'omarchy', 'mailbox');
   for (const name of ['bridge.json', 'inbox.json']) {
     const target = path.join(root, name);
