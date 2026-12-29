@@ -111,7 +111,7 @@ def test_i18n():
   setup = (ROOT / "MailSetup.qml").read_text()
   check("an empty first run offers the browser setup", "MailSetup { app: view.app }" in (ROOT / "MailContent.qml").read_text() and "app.installBridge(" in setup and "app.installFlagsBridge(" in setup)
   check("i18n has 19 locales", len(catalog) == 19, str(sorted(catalog)))
-  check("i18n has 131 message IDs", len(keys) == 131, str(len(keys)))
+  check("i18n has 130 message IDs", len(keys) == 130, str(len(keys)))
   check("automatic Brave setup is localized", catalog["es"]["Install in Brave"] == "Instalar en Brave")
   check("configured status copy is localizable", "Extension %1 is configured; confirm it in the browser." in english)
   check("guided browser setup is localized", "Set up Chrome" in english and "Quit and reopen %1 to activate Mailbox Local Bridge." in english and "Drag Mailbox onto the page" in english and catalog["es"]["Turn on Developer mode"] == "Activa el Modo de desarrollador")
@@ -253,7 +253,7 @@ def test_marketplace_structure():
 def test_panel_badge_propagation():
   source = (ROOT / "Panel.qml").read_text()
   check("inbox connect button leads to preferences instead of a missing installer", "root.installBridge()" not in source)
-  check("pointing at the gear reveals an animated Preferences button without moving the view buttons", "HoverHandler { id: preferencesHover }" in source and "id: preferencesReveal" in source and "Behavior on width" in source and 'root.t("Preferences")' in source)
+  check("the gear is an icon without a label", "id: preferencesButton" in source and '"\uf013"' in source and 'root.t("Preferences")' not in source and "preferencesHover" not in source)
   check("badge changes propagate to visible email rows", "emailCopy[k].account === email" in source and "root.emails = emailCopy" in source)
   check("badge changes propagate to host email rows", "hostEmails[h].account === email" in source and "root.hostWidget.emails = hostEmails" in source)
   check("panel accepts direct HEY topic URLs", "app\\.hey\\.com\\/topics" in source)

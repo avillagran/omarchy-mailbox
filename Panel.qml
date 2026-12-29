@@ -857,7 +857,7 @@ Panel {
         elide: Text.ElideRight
         // Long localized titles shrink instead of pushing the buttons past
         // the panel edge. The trailing controls keep their natural width.
-        width: Math.min(implicitWidth, Math.max(0, headerRow.width - x - inboxZeroButton.width - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesReveal.width - 6 * headerRow.spacing - 1))
+        width: Math.min(implicitWidth, Math.max(0, headerRow.width - x - inboxZeroButton.width - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesButton.width - 6 * headerRow.spacing - 1))
         anchors.verticalCenter: parent.verticalCenter
       }
       Button {
@@ -884,10 +884,10 @@ Panel {
       }
       Item {
         // Leave exactly the room the trailing buttons need so they never
-        // overflow the panel, even while the Preferences label animates.
+        // overflow the panel.
         // A row skips an item of no width and never places it again, so this
         // keeps one pixel and measures from the button before it.
-        width: Math.max(1, headerRow.width - markReadButton.x - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesReveal.width - 4 * headerRow.spacing)
+        width: Math.max(1, headerRow.width - markReadButton.x - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesButton.width - 4 * headerRow.spacing)
         height: Style.space(28)
         Row {
           id: headerSyncStatus
@@ -939,28 +939,16 @@ Panel {
         onClicked: root.refresh(root.settingsMode)
         anchors.verticalCenter: parent.verticalCenter
       }
-      // The icon stays put at the right edge; pointing at it slides
-      // the label out to its left. Only the icon does, so the buttons beside it
-      // stay under the pointer.
-      Item {
-        id: preferencesReveal
-        anchors.verticalCenter: parent.verticalCenter
-        height: preferencesButton.implicitHeight
-        width: preferencesButton.implicitWidth
-        clip: true
-        HoverHandler { id: preferencesHover }
-        Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
-        Button {
-          id: preferencesButton
-          anchors.right: parent.right
-          iconText: root.settingsMode ? "󰊫" : ""
-          text: preferencesHover.hovered ? (root.settingsMode ? root.t("openInbox") : root.t("Preferences")) : ""
-          bordered: text !== ""
-          onClicked: {
-            if (root.settingsMode) root.showInbox()
-            else root.showSettings()
-          }
+      Button {
+        id: preferencesButton
+        iconText: root.settingsMode ? "󰊫" : ""
+        tooltipText: root.settingsMode ? root.t("openInbox") : ""
+        bordered: false
+        onClicked: {
+          if (root.settingsMode) root.showInbox()
+          else root.showSettings()
         }
+        anchors.verticalCenter: parent.verticalCenter
       }
     }
   }
