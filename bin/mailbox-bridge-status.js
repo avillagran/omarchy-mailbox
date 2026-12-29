@@ -11,7 +11,11 @@ const extensionPath = path.join(root, 'bridge-extension', 'source');
 const hostPath = path.join(root, 'bin', 'mailbox-bridge-host.js');
 const latestVersion = readJson(path.join(extensionPath, 'manifest.json'), LIMITS.small).version;
 let browser = '';
-try { browser = execFileSync('xdg-settings', ['get', 'default-web-browser'], { encoding: 'utf8', timeout: 2000, maxBuffer: 4096 }).trim(); } catch (_) {}
+// Omarchy answers with its own launcher for the desktop session and keeps the
+// browser itself in the list shared by every desktop, so ask for that one.
+const sharedEnv = { ...process.env, XDG_CURRENT_DESKTOP: '' };
+delete sharedEnv.BROWSER;
+try { browser = execFileSync('xdg-settings', ['get', 'default-web-browser'], { encoding: 'utf8', timeout: 2000, maxBuffer: 4096, env: sharedEnv }).trim(); } catch (_) {}
 // Match the installed launcher variant that the guided setup itself opens.
 function installedLauncher(names) {
   const roots = [path.join(os.homedir(), '.local', 'share', 'applications'), '/usr/share/applications'];

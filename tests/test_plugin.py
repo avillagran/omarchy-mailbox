@@ -634,6 +634,9 @@ def test_browser_installer():
     status_env = {**env, "PATH": f"{fake_bin}:{os.environ['PATH']}"}
     status = json.loads(run(["node", str(ROOT / "bin/mailbox-bridge-status.js")], env=status_env).stdout)
     check("unpacked extension reports active without system registration", status["installed"] and status["upToDate"] and not status["removalReady"], str(status))
+    xdg.write_text("#!/bin/sh\n[ -z \"$XDG_CURRENT_DESKTOP$BROWSER\" ] && echo brave-browser.desktop || echo omarchy-browser.desktop\n")
+    behind = json.loads(run(["node", str(ROOT / "bin/mailbox-bridge-status.js")], env={**status_env, "XDG_CURRENT_DESKTOP": "Hyprland", "BROWSER": "omarchy-launch-browser"}).stdout)
+    check("the browser behind Omarchy's launcher is detected", behind["browser"] == "brave-browser.desktop", str(behind))
     xdg.write_text("#!/bin/sh\nprintf '%s\\n' firefox.desktop\n")
     selected_chrome = json.loads(run(["node", str(ROOT / "bin/mailbox-bridge-status.js"), "--chrome"], env=status_env).stdout)
     selected_brave = json.loads(run(["node", str(ROOT / "bin/mailbox-bridge-status.js"), "--brave"], env=status_env).stdout)
