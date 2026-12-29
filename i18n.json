@@ -67,7 +67,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Drag this tile onto the Extensions page and drop it.",
     "Show folder": "Show folder",
     "Reload Gmail and HEY": "Reload Gmail and HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox reads your Inbox from those open tabs.",
     "Chrome is connected.": "Chrome is connected.",
     "Close": "Close",
     "Reply to %1": "Reply to %1",
@@ -127,7 +126,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.",
     "Other browser": "Other browser",
     "Open your mail once": "Open your mail once",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Open each Gmail account or the HEY Imbox so Mailbox can find it."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Open each Gmail account or the HEY Imbox so Mailbox can find it.",
+    "Turn on notifications in each account": "Turn on notifications in each account",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away."
   },
   "es": {
     "": {
@@ -197,7 +198,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Arrastra este recuadro a la página de extensiones y suéltalo.",
     "Show folder": "Mostrar carpeta",
     "Reload Gmail and HEY": "Recarga Gmail y HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox lee tu bandeja desde esas pestañas abiertas.",
     "Chrome is connected.": "Chrome está conectado.",
     "Close": "Cerrar",
     "Reply to %1": "Responder a %1",
@@ -257,7 +257,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox lee tu correo desde el navegador donde ya iniciaste sesión. Nunca te pide la contraseña.",
     "Other browser": "Otro navegador",
     "Open your mail once": "Abre tu correo una vez",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Abre cada cuenta de Gmail o el Imbox de HEY para que Mailbox lo encuentre."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Abre cada cuenta de Gmail o el Imbox de HEY para que Mailbox lo encuentre.",
+    "Turn on notifications in each account": "Activa las notificaciones en cada cuenta",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail lo pide una vez por cuenta: elige «Activar las notificaciones de mensajes nuevos» y guarda. El correo llega igual sin ellas, pero te avisan al instante."
   },
   "pt": {
     "": {
@@ -327,7 +329,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Arraste este bloco para a página de extensões e solte.",
     "Show folder": "Mostrar pasta",
     "Reload Gmail and HEY": "Recarregue Gmail e HEY",
-    "Mailbox reads your Inbox from those open tabs.": "O Mailbox lê sua caixa de entrada dessas abas abertas.",
     "Chrome is connected.": "O Chrome está conectado.",
     "Close": "Fechar",
     "Reply to %1": "Responder a %1",
@@ -387,7 +388,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "O Mailbox lê seu e-mail no navegador em que você já entrou. Ele nunca pede sua senha.",
     "Other browser": "Outro navegador",
     "Open your mail once": "Abra seu e-mail uma vez",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Abra cada conta do Gmail ou o Imbox do HEY para que o Mailbox o encontre."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Abra cada conta do Gmail ou o Imbox do HEY para que o Mailbox o encontre.",
+    "Turn on notifications in each account": "Ative as notificações em cada conta",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "O Gmail pede isso uma vez por conta: ative as notificações de novos e-mails e salve. O e-mail chega sem elas, mas elas avisam na hora."
   },
   "fr": {
     "": {
@@ -457,7 +460,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Glissez cette tuile sur la page Extensions et déposez-la.",
     "Show folder": "Afficher le dossier",
     "Reload Gmail and HEY": "Rechargez Gmail et HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox lit votre boîte de réception depuis ces onglets ouverts.",
     "Chrome is connected.": "Chrome est connecté.",
     "Close": "Fermer",
     "Reply to %1": "Répondre à %1",
@@ -517,7 +519,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox lit vos e-mails depuis le navigateur où vous êtes déjà connecté. Il ne demande jamais votre mot de passe.",
     "Other browser": "Autre navigateur",
     "Open your mail once": "Ouvrez vos e-mails une fois",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Ouvrez chaque compte Gmail ou l’Imbox de HEY pour que Mailbox les trouve."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Ouvrez chaque compte Gmail ou l’Imbox de HEY pour que Mailbox les trouve.",
+    "Turn on notifications in each account": "Activez les notifications dans chaque compte",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail le demande une fois par compte : activez les notifications de nouveaux messages et enregistrez. Vos e-mails arrivent sans elles, mais elles vous préviennent aussitôt."
   },
   "de": {
     "": {
@@ -587,7 +591,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Ziehe diese Kachel auf die Erweiterungsseite und lass sie los.",
     "Show folder": "Ordner anzeigen",
     "Reload Gmail and HEY": "Lade Gmail und HEY neu",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox liest deinen Posteingang aus diesen offenen Tabs.",
     "Chrome is connected.": "Chrome ist verbunden.",
     "Close": "Schließen",
     "Reply to %1": "Antworten an %1",
@@ -647,7 +650,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox liest deine E-Mails aus dem Browser, in dem du bereits angemeldet bist. Es fragt nie nach deinem Passwort.",
     "Other browser": "Anderer Browser",
     "Open your mail once": "Öffne deine E-Mails einmal",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Öffne jedes Gmail-Konto oder die HEY-Imbox, damit Mailbox sie findet."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Öffne jedes Gmail-Konto oder die HEY-Imbox, damit Mailbox sie findet.",
+    "Turn on notifications in each account": "Benachrichtigungen in jedem Konto aktivieren",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail fragt einmal pro Konto: Aktiviere Benachrichtigungen für neue E-Mails und speichere. E-Mails kommen auch ohne sie an, aber so erfährst du es sofort."
   },
   "it": {
     "": {
@@ -717,7 +722,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Trascina questo riquadro sulla pagina Estensioni e rilascialo.",
     "Show folder": "Mostra cartella",
     "Reload Gmail and HEY": "Ricarica Gmail e HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox legge la tua posta in arrivo da quelle schede aperte.",
     "Chrome is connected.": "Chrome è collegato.",
     "Close": "Chiudi",
     "Reply to %1": "Rispondi a %1",
@@ -777,7 +781,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox legge la posta dal browser in cui hai già effettuato l’accesso. Non chiede mai la password.",
     "Other browser": "Altro browser",
     "Open your mail once": "Apri la posta una volta",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Apri ogni account Gmail o l’Imbox di HEY perché Mailbox li trovi."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Apri ogni account Gmail o l’Imbox di HEY perché Mailbox li trovi.",
+    "Turn on notifications in each account": "Attiva le notifiche in ogni account",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail lo chiede una volta per account: attiva le notifiche per i nuovi messaggi e salva. La posta arriva anche senza, ma così ti avvisano subito."
   },
   "nl": {
     "": {
@@ -847,7 +853,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Sleep deze tegel naar de pagina Extensies en laat los.",
     "Show folder": "Map tonen",
     "Reload Gmail and HEY": "Herlaad Gmail en HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox leest je inbox uit die geopende tabbladen.",
     "Chrome is connected.": "Chrome is verbonden.",
     "Close": "Sluiten",
     "Reply to %1": "Antwoorden aan %1",
@@ -907,7 +912,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox leest je e-mail uit de browser waarin je al bent ingelogd. Het vraagt nooit om je wachtwoord.",
     "Other browser": "Andere browser",
     "Open your mail once": "Open je e-mail één keer",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Open elk Gmail-account of de HEY-Imbox zodat Mailbox het kan vinden."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Open elk Gmail-account of de HEY-Imbox zodat Mailbox het kan vinden.",
+    "Turn on notifications in each account": "Zet meldingen aan in elk account",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail vraagt dit één keer per account: zet meldingen voor nieuwe berichten aan en sla op. Je e-mail komt ook zonder binnen, maar zo weet je het meteen."
   },
   "pl": {
     "": {
@@ -977,7 +984,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Przeciągnij ten kafelek na stronę Rozszerzenia i upuść.",
     "Show folder": "Pokaż folder",
     "Reload Gmail and HEY": "Odśwież Gmail i HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox odczytuje skrzynkę odbiorczą z tych otwartych kart.",
     "Chrome is connected.": "Chrome jest połączony.",
     "Close": "Zamknij",
     "Reply to %1": "Odpowiedz: %1",
@@ -1037,7 +1043,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox odczytuje pocztę z przeglądarki, w której jesteś już zalogowany. Nigdy nie pyta o hasło.",
     "Other browser": "Inna przeglądarka",
     "Open your mail once": "Otwórz pocztę jeden raz",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Otwórz każde konto Gmail lub Imbox HEY, aby Mailbox mógł je znaleźć."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Otwórz każde konto Gmail lub Imbox HEY, aby Mailbox mógł je znaleźć.",
+    "Turn on notifications in each account": "Włącz powiadomienia na każdym koncie",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail pyta raz na konto: włącz powiadomienia o nowych wiadomościach i zapisz. Poczta dociera i bez nich, ale dzięki nim dowiesz się od razu."
   },
   "ru": {
     "": {
@@ -1107,7 +1115,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Перетащите эту плитку на страницу «Расширения» и отпустите.",
     "Show folder": "Показать папку",
     "Reload Gmail and HEY": "Перезагрузите Gmail и HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox читает входящие из этих открытых вкладок.",
     "Chrome is connected.": "Chrome подключён.",
     "Close": "Закрыть",
     "Reply to %1": "Ответить: %1",
@@ -1167,7 +1174,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox читает почту из браузера, в котором вы уже вошли в аккаунт. Он никогда не спрашивает пароль.",
     "Other browser": "Другой браузер",
     "Open your mail once": "Откройте почту один раз",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Откройте каждый аккаунт Gmail или HEY Imbox, чтобы Mailbox их нашёл."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Откройте каждый аккаунт Gmail или HEY Imbox, чтобы Mailbox их нашёл.",
+    "Turn on notifications in each account": "Включите уведомления в каждом аккаунте",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail спрашивает один раз для каждого аккаунта: включите уведомления о новых письмах и сохраните. Почта приходит и без них, но с ними вы узнаете сразу."
   },
   "ja": {
     "": {
@@ -1237,7 +1246,6 @@
     "Drag this tile onto the Extensions page and drop it.": "このタイルを拡張機能ページにドラッグしてドロップしてください。",
     "Show folder": "フォルダを表示",
     "Reload Gmail and HEY": "Gmail と HEY を再読み込み",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox は開いているそれらのタブから受信トレイを読み取ります。",
     "Chrome is connected.": "Chrome が接続されました。",
     "Close": "閉じる",
     "Reply to %1": "%1 に返信",
@@ -1297,7 +1305,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox は、すでにログインしているブラウザーからメールを読み取ります。パスワードを求めることはありません。",
     "Other browser": "別のブラウザー",
     "Open your mail once": "メールを一度開いてください",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox が見つけられるように、各 Gmail アカウントまたは HEY Imbox を開いてください。"
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox が見つけられるように、各 Gmail アカウントまたは HEY Imbox を開いてください。",
+    "Turn on notifications in each account": "各アカウントで通知を有効にする",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail ではアカウントごとに一度設定します。新着メールの通知をオンにして保存してください。通知がなくてもメールは届きますが、オンにするとすぐに知らせてくれます。"
   },
   "ko": {
     "": {
@@ -1367,7 +1377,6 @@
     "Drag this tile onto the Extensions page and drop it.": "이 타일을 확장 프로그램 페이지로 끌어다 놓으세요.",
     "Show folder": "폴더 보기",
     "Reload Gmail and HEY": "Gmail과 HEY 새로고침",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox는 열려 있는 해당 탭에서 받은편지함을 읽습니다.",
     "Chrome is connected.": "Chrome이 연결되었습니다.",
     "Close": "닫기",
     "Reply to %1": "%1에게 답장",
@@ -1427,7 +1436,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox는 이미 로그인한 브라우저에서 메일을 읽습니다. 비밀번호를 절대 묻지 않습니다.",
     "Other browser": "다른 브라우저",
     "Open your mail once": "메일을 한 번 여세요",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox가 찾을 수 있도록 각 Gmail 계정이나 HEY Imbox를 여세요."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox가 찾을 수 있도록 각 Gmail 계정이나 HEY Imbox를 여세요.",
+    "Turn on notifications in each account": "각 계정에서 알림 켜기",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail은 계정마다 한 번씩 설정합니다. 새 메일 알림을 켜고 저장하세요. 알림 없이도 메일은 도착하지만, 켜 두면 바로 알려 줍니다."
   },
   "zh": {
     "": {
@@ -1497,7 +1508,6 @@
     "Drag this tile onto the Extensions page and drop it.": "把这个方块拖到扩展程序页面并松开。",
     "Show folder": "显示文件夹",
     "Reload Gmail and HEY": "重新加载 Gmail 和 HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox 从这些打开的标签页读取收件箱。",
     "Chrome is connected.": "Chrome 已连接。",
     "Close": "关闭",
     "Reply to %1": "回复 %1",
@@ -1557,7 +1567,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox 从你已登录的浏览器读取邮件，绝不会索要密码。",
     "Other browser": "其他浏览器",
     "Open your mail once": "打开一次邮箱",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "打开每个 Gmail 账号或 HEY Imbox，以便 Mailbox 找到它们。"
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "打开每个 Gmail 账号或 HEY Imbox，以便 Mailbox 找到它们。",
+    "Turn on notifications in each account": "在每个账号中开启通知",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail 需要为每个账号设置一次：开启新邮件通知并保存。不开启也能收到邮件，但开启后会立即提醒你。"
   },
   "ar": {
     "": {
@@ -1627,7 +1639,6 @@
     "Drag this tile onto the Extensions page and drop it.": "اسحب هذا المربع إلى صفحة الإضافات وأفلته.",
     "Show folder": "إظهار المجلد",
     "Reload Gmail and HEY": "أعد تحميل Gmail وHEY",
-    "Mailbox reads your Inbox from those open tabs.": "يقرأ Mailbox بريدك الوارد من علامات التبويب المفتوحة تلك.",
     "Chrome is connected.": "تم ربط Chrome.",
     "Close": "إغلاق",
     "Reply to %1": "الرد على %1",
@@ -1687,7 +1698,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "يقرأ Mailbox بريدك من المتصفح الذي سجّلت الدخول فيه بالفعل. ولا يطلب كلمة مرورك أبدًا.",
     "Other browser": "متصفح آخر",
     "Open your mail once": "افتح بريدك مرة واحدة",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "افتح كل حساب Gmail أو HEY Imbox ليتمكن Mailbox من العثور عليه."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "افتح كل حساب Gmail أو HEY Imbox ليتمكن Mailbox من العثور عليه.",
+    "Turn on notifications in each account": "فعّل الإشعارات في كل حساب",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "يطلب Gmail ذلك مرة واحدة لكل حساب: فعّل إشعارات البريد الجديد واحفظ. يصل بريدك بدونها، لكنها تنبهك فورًا."
   },
   "tr": {
     "": {
@@ -1757,7 +1770,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Bu kutucuğu Uzantılar sayfasına sürükleyip bırakın.",
     "Show folder": "Klasörü göster",
     "Reload Gmail and HEY": "Gmail ve HEY'i yeniden yükleyin",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox gelen kutunuzu bu açık sekmelerden okur.",
     "Chrome is connected.": "Chrome bağlandı.",
     "Close": "Kapat",
     "Reply to %1": "%1 kişisine yanıt",
@@ -1817,7 +1829,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox, e-postalarını zaten oturum açtığın tarayıcıdan okur. Parolanı asla sormaz.",
     "Other browser": "Başka tarayıcı",
     "Open your mail once": "E-postanı bir kez aç",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox’ın bulabilmesi için her Gmail hesabını veya HEY Imbox’ı aç."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Mailbox’ın bulabilmesi için her Gmail hesabını veya HEY Imbox’ı aç.",
+    "Turn on notifications in each account": "Her hesapta bildirimleri aç",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail bunu her hesap için bir kez sorar: yeni posta bildirimlerini aç ve kaydet. E-postaların onlar olmadan da gelir, ama seni anında uyarırlar."
   },
   "sv": {
     "": {
@@ -1887,7 +1901,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Dra den här rutan till tilläggssidan och släpp den.",
     "Show folder": "Visa mapp",
     "Reload Gmail and HEY": "Läs in Gmail och HEY igen",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox läser din inkorg från de öppna flikarna.",
     "Chrome is connected.": "Chrome är anslutet.",
     "Close": "Stäng",
     "Reply to %1": "Svara %1",
@@ -1947,7 +1960,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox läser din e-post från webbläsaren där du redan är inloggad. Den frågar aldrig efter ditt lösenord.",
     "Other browser": "Annan webbläsare",
     "Open your mail once": "Öppna din e-post en gång",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Öppna varje Gmail-konto eller HEY Imbox så att Mailbox hittar det."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Öppna varje Gmail-konto eller HEY Imbox så att Mailbox hittar det.",
+    "Turn on notifications in each account": "Slå på aviseringar i varje konto",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail frågar en gång per konto: slå på aviseringar om nya mejl och spara. Din e-post kommer fram utan dem, men de meddelar dig direkt."
   },
   "da": {
     "": {
@@ -2017,7 +2032,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Træk denne flise ind på siden med udvidelser og slip den.",
     "Show folder": "Vis mappe",
     "Reload Gmail and HEY": "Genindlæs Gmail og HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox læser din indbakke fra de åbne faner.",
     "Chrome is connected.": "Chrome er forbundet.",
     "Close": "Luk",
     "Reply to %1": "Svar %1",
@@ -2077,7 +2091,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox læser din mail fra den browser, hvor du allerede er logget ind. Den beder aldrig om din adgangskode.",
     "Other browser": "Anden browser",
     "Open your mail once": "Åbn din mail én gang",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Åbn hver Gmail-konto eller HEY Imbox, så Mailbox kan finde den."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Åbn hver Gmail-konto eller HEY Imbox, så Mailbox kan finde den.",
+    "Turn on notifications in each account": "Slå notifikationer til på hver konto",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail spørger én gang pr. konto: slå notifikationer om nye mails til, og gem. Din mail kommer også uden dem, men de giver besked med det samme."
   },
   "no": {
     "": {
@@ -2147,7 +2163,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Dra denne flisen til utvidelsessiden og slipp den.",
     "Show folder": "Vis mappe",
     "Reload Gmail and HEY": "Last inn Gmail og HEY på nytt",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox leser innboksen din fra de åpne fanene.",
     "Chrome is connected.": "Chrome er koblet til.",
     "Close": "Lukk",
     "Reply to %1": "Svar %1",
@@ -2207,7 +2222,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox leser e-posten din fra nettleseren der du allerede er logget inn. Den ber aldri om passordet ditt.",
     "Other browser": "Annen nettleser",
     "Open your mail once": "Åpne e-posten én gang",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Åpne hver Gmail-konto eller HEY Imbox slik at Mailbox finner den."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Åpne hver Gmail-konto eller HEY Imbox slik at Mailbox finner den.",
+    "Turn on notifications in each account": "Slå på varsler i hver konto",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail spør én gang per konto: slå på varsler for ny e-post og lagre. E-posten kommer uten dem også, men de varsler deg med en gang."
   },
   "fi": {
     "": {
@@ -2277,7 +2294,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Vedä tämä ruutu Laajennukset-sivulle ja pudota se.",
     "Show folder": "Näytä kansio",
     "Reload Gmail and HEY": "Lataa Gmail ja HEY uudelleen",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox lukee saapuneet viestisi noilta avoimilta välilehdiltä.",
     "Chrome is connected.": "Chrome on yhdistetty.",
     "Close": "Sulje",
     "Reply to %1": "Vastaa: %1",
@@ -2337,7 +2353,9 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox lukee sähköpostisi selaimesta, johon olet jo kirjautunut. Se ei koskaan kysy salasanaasi.",
     "Other browser": "Muu selain",
     "Open your mail once": "Avaa sähköpostisi kerran",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Avaa jokainen Gmail-tili tai HEY Imbox, jotta Mailbox löytää sen."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Avaa jokainen Gmail-tili tai HEY Imbox, jotta Mailbox löytää sen.",
+    "Turn on notifications in each account": "Ota ilmoitukset käyttöön jokaisella tilillä",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail kysyy kerran tiliä kohti: ota uusien viestien ilmoitukset käyttöön ja tallenna. Sähköposti saapuu ilmankin, mutta niillä saat tiedon heti."
   },
   "cs": {
     "": {
@@ -2407,7 +2425,6 @@
     "Drag this tile onto the Extensions page and drop it.": "Přetáhněte tuto dlaždici na stránku Rozšíření a pusťte ji.",
     "Show folder": "Zobrazit složku",
     "Reload Gmail and HEY": "Znovu načtěte Gmail a HEY",
-    "Mailbox reads your Inbox from those open tabs.": "Mailbox čte vaši doručenou poštu z těchto otevřených karet.",
     "Chrome is connected.": "Chrome je připojen.",
     "Close": "Zavřít",
     "Reply to %1": "Odpovědět: %1",
@@ -2467,6 +2484,8 @@
     "Mailbox reads your mail from the browser where you are already signed in. It never asks for your password.": "Mailbox čte poštu z prohlížeče, ve kterém už jste přihlášeni. Nikdy se neptá na heslo.",
     "Other browser": "Jiný prohlížeč",
     "Open your mail once": "Jednou otevřete poštu",
-    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Otevřete každý účet Gmail nebo HEY Imbox, aby je Mailbox našel."
+    "Open each Gmail account or the HEY Imbox so Mailbox can find it.": "Otevřete každý účet Gmail nebo HEY Imbox, aby je Mailbox našel.",
+    "Turn on notifications in each account": "Zapněte oznámení v každém účtu",
+    "Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.": "Gmail se ptá jednou pro každý účet: zapněte oznámení o nových zprávách a uložte. Pošta dorazí i bez nich, ale upozorní vás hned."
   }
 }

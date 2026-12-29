@@ -18,6 +18,7 @@ Item {
   property string extensionPath: Qt.resolvedUrl("bridge-extension/source").toString().replace("file://", "")
   property string extensionFolder: Qt.resolvedUrl("bridge-extension").toString()
   property bool chromeOpened: false
+  readonly property var accounts: root.panel && root.connected ? root.panel.accounts : []
   readonly property color softText: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.8)
   property bool developerMode: false
   property bool loaded: false
@@ -126,96 +127,124 @@ Item {
     implicitHeight: content.implicitHeight + 48
     minimumSize: Qt.size(400, 420)
 
-    Column {
-      id: content
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.margins: 24
-      spacing: Style.space(12)
+    // The five steps are taller than a small screen.
+    Flickable {
+      id: scroller
+      anchors.fill: parent
+      contentWidth: width
+      contentHeight: content.implicitHeight + 48
+      interactive: contentHeight > height
+      boundsBehavior: Flickable.StopAtBounds
+      clip: true
+      Column {
+        id: content
+        x: 24
+        y: 24
+        width: scroller.width - 48
+        spacing: Style.space(12)
 
-      // Header doubles as a grab handle: the window has no titlebar under
-      // Hyprland, so pressing here hands the move to the compositor.
-      Rectangle {
-        id: header
-        width: parent.width
-        height: headerTitle.implicitHeight + Style.space(12)
-        radius: Style.cornerRadius
-        color: headerArea.containsMouse || headerArea.pressed ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.10) : "transparent"
-        Behavior on color { ColorAnimation { duration: 120 } }
-        Text { textFormat: Text.PlainText; id: headerTitle; anchors.left: parent.left; anchors.right: headerGrip.left; anchors.verticalCenter: parent.verticalCenter; text: "󰊯  " + root.t("Connect Google Chrome"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.heading; font.bold: true; elide: Text.ElideRight }
-        Text { textFormat: Text.PlainText; id: headerGrip; anchors.right: parent.right; anchors.rightMargin: Style.space(4); anchors.verticalCenter: parent.verticalCenter; text: "󰇙󰇙"; color: Commons.Color.muted; opacity: headerArea.containsMouse ? 1 : 0.5; font.family: Style.font.family; font.pixelSize: Style.font.body }
-        MouseArea {
-          id: headerArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-          onPressed: window.startSystemMove()
-        }
-      }
-      Text { textFormat: Text.PlainText; width: parent.width; text: root.t("Chrome only accepts this extension from its own Extensions page. No password is needed, and each step is ticked off when Chrome reports it."); color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
-
-      StepCard {
-        number: 1
-        title: root.t("Open Extensions in Chrome")
-        detail: root.t("Mailbox takes you there. If the page does not change by itself, press the keys it shows.")
-        done: root.chromeOpened || root.loaded
-        Button { text: root.t("Open Chrome"); iconText: "󰊯"; bordered: true; onClicked: root.openChrome("extensions") }
-      }
-      StepCard {
-        number: 2
-        title: root.t("Turn on Developer mode")
-        detail: root.t("It is the switch in the top-right corner of that page.")
-        done: root.developerMode || root.loaded
-      }
-      StepCard {
-        number: 3
-        title: root.t("Drag Mailbox onto the page")
-        detail: root.t("Drag this tile onto the Extensions page and drop it.")
-        done: root.loaded
-
+        // Header doubles as a grab handle: the window has no titlebar under
+        // Hyprland, so pressing here hands the move to the compositor.
         Rectangle {
-          id: dragTile
-          width: Style.space(190); height: Style.space(40)
+          id: header
+          width: parent.width
+          height: headerTitle.implicitHeight + Style.space(12)
           radius: Style.cornerRadius
-          color: tileArea.containsMouse ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.28) : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
-          border.color: Commons.Color.accent
-          Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "󰉋  Mailbox Local Bridge"; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
-          // The visible tile stays put; this proxy carries the native drag.
-          Item {
-            id: dragProxy
-            width: parent.width; height: parent.height
-            Drag.dragType: Drag.Automatic
-            Drag.supportedActions: Qt.CopyAction
-            Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(root.extensionPath) + "\r\n" })
-            Drag.active: tileArea.drag.active
-          }
+          color: headerArea.containsMouse || headerArea.pressed ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.10) : "transparent"
+          Behavior on color { ColorAnimation { duration: 120 } }
+          Text { textFormat: Text.PlainText; id: headerTitle; anchors.left: parent.left; anchors.right: headerGrip.left; anchors.verticalCenter: parent.verticalCenter; text: "󰊯  " + root.t("Connect Google Chrome"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.heading; font.bold: true; elide: Text.ElideRight }
+          Text { textFormat: Text.PlainText; id: headerGrip; anchors.right: parent.right; anchors.rightMargin: Style.space(4); anchors.verticalCenter: parent.verticalCenter; text: "󰇙󰇙"; color: Commons.Color.muted; opacity: headerArea.containsMouse ? 1 : 0.5; font.family: Style.font.family; font.pixelSize: Style.font.body }
           MouseArea {
-            id: tileArea
+            id: headerArea
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            drag.target: dragProxy
-            onPressed: dragTile.grabToImage(function(result) { dragProxy.Drag.imageSource = result.url })
-            drag.onActiveChanged: { if (!drag.active) { dragProxy.x = 0; dragProxy.y = 0 } }
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: window.startSystemMove()
           }
         }
-        Button { text: root.t("Show folder"); iconText: "󰉋"; bordered: false; tooltipText: "bridge-extension/source"; onClicked: Qt.openUrlExternally(root.extensionFolder) }
-      }
-      StepCard {
-        number: 4
-        title: root.t("Reload Gmail and HEY")
-        detail: root.t("Mailbox reads your Inbox from those open tabs.")
-        done: root.connected
-        Button { text: "Gmail"; iconText: "󰊫"; bordered: true; onClicked: root.openChrome("gmail") }
-        Button { text: "HEY"; iconText: "󰇮"; bordered: true; onClicked: root.openChrome("hey") }
-      }
+        Text { textFormat: Text.PlainText; width: parent.width; text: root.t("Chrome only accepts this extension from its own Extensions page. No password is needed, and each step is ticked off when Chrome reports it."); color: root.softText; font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
 
-      Item {
-        width: parent.width
-        height: Style.space(36)
-        Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; visible: root.finished; text: "󰄬  " + root.t("Chrome is connected."); color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true }
-        Button { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: root.t("Close"); bordered: root.finished; onClicked: window.visible = false }
+        StepCard {
+          number: 1
+          title: root.t("Open Extensions in Chrome")
+          detail: root.t("Mailbox takes you there. If the page does not change by itself, press the keys it shows.")
+          done: root.chromeOpened || root.loaded
+          Button { text: root.t("Open Chrome"); iconText: "󰊯"; bordered: true; onClicked: root.openChrome("extensions") }
+        }
+        StepCard {
+          number: 2
+          title: root.t("Turn on Developer mode")
+          detail: root.t("It is the switch in the top-right corner of that page.")
+          done: root.developerMode || root.loaded
+        }
+        StepCard {
+          number: 3
+          title: root.t("Drag Mailbox onto the page")
+          detail: root.t("Drag this tile onto the Extensions page and drop it.")
+          done: root.loaded
+
+          Rectangle {
+            id: dragTile
+            width: Style.space(190); height: Style.space(40)
+            radius: Style.cornerRadius
+            color: tileArea.containsMouse ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.28) : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
+            border.color: Commons.Color.accent
+            Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "󰉋  Mailbox Local Bridge"; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
+            // The visible tile stays put; this proxy carries the native drag.
+            Item {
+              id: dragProxy
+              width: parent.width; height: parent.height
+              Drag.dragType: Drag.Automatic
+              Drag.supportedActions: Qt.CopyAction
+              Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(root.extensionPath) + "\r\n" })
+              Drag.active: tileArea.drag.active
+            }
+            MouseArea {
+              id: tileArea
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+              drag.target: dragProxy
+              preventStealing: true
+              onPressed: dragTile.grabToImage(function(result) { dragProxy.Drag.imageSource = result.url })
+              drag.onActiveChanged: { if (!drag.active) { dragProxy.x = 0; dragProxy.y = 0 } }
+            }
+          }
+          Button { text: root.t("Show folder"); iconText: "󰉋"; bordered: false; tooltipText: "bridge-extension/source"; onClicked: Qt.openUrlExternally(root.extensionFolder) }
+        }
+        StepCard {
+          number: 4
+          title: root.t("Reload Gmail and HEY")
+          detail: root.t("Open each Gmail account or the HEY Imbox so Mailbox can find it.")
+          done: root.connected
+          Button { text: "Gmail"; iconText: "󰊫"; bordered: true; onClicked: root.openChrome("gmail") }
+          Button { text: "HEY"; iconText: "󰇮"; bordered: true; onClicked: root.openChrome("hey") }
+        }
+        // Last and optional. It is never ticked: the browser reports its own
+        // permission, not whether each account has its notifications on.
+        StepCard {
+          number: 5
+          visible: root.accounts.length > 0
+          title: root.t("Turn on notifications in each account")
+          detail: root.t("Gmail asks once per account: choose New mail notifications on and save. Your mail arrives without them, but they alert you right away.")
+          Repeater {
+            model: root.accounts
+            Button {
+              required property var modelData
+              text: modelData.email
+              iconText: modelData.provider === "hey" ? "󰇮" : "󰊫"
+              bordered: true
+              onClicked: root.panel.openAccountNotificationSettings(modelData)
+            }
+          }
+        }
+
+        Item {
+          width: parent.width
+          height: Style.space(36)
+          Text { textFormat: Text.PlainText; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; visible: root.finished; text: "󰄬  " + root.t("Chrome is connected."); color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true }
+          Button { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: root.t("Close"); bordered: root.finished; onClicked: window.visible = false }
+        }
       }
     }
   }
