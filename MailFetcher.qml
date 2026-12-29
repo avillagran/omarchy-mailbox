@@ -20,15 +20,18 @@ Item {
   // could not be kept is not requested over and over.
   property var askedDisk: ({})
   property var askedGmail: ({})
-  property var target: null
-  property bool fromDisk: false
   property string lastKey: ""
   property var pictureTarget: null
   // Goes up when downloaded content is cleared; older answers are dropped.
   property int generation: 0
 
   function bodyOf(email) { return email ? bodies[app.emailKey(email)] || null : null }
-  function stateOf(email) { return email ? states[app.emailKey(email)] || "" : "" }
+  function stateOf(email) {
+    if (!email) return ""
+    // Behind the request of another message it is on its way as well.
+    return states[app.emailKey(email)] || (textProc.running && !asking(textProc, email) && !bodyOf(email) && neededFromGmail(email) ? "loading" : "")
+  }
+  function asking(job, email) { return job.running && !!job.email && app.emailKey(job.email) === app.emailKey(email) }
   function readable(email) { return !!email && app.downloadBodies && !email.notification && !!email.threadId }
   function supported(email) { return readable(email) && email.provider !== "hey" }
   function neededFromDisk(email) {
@@ -45,26 +48,27 @@ Item {
     dropStaleJobs()
     // Coming back to a message that failed is reason enough to try again.
     var key = app.reading ? app.emailKey(app.currentEmail) : ""
-    if (key !== lastKey) { lastKey = key; if (key && stateOf(app.currentEmail) !== "loading") mark(app.currentEmail, "") }
+    if (key !== lastKey) { lastKey = key; if (key && states[key] !== "loading") mark(app.currentEmail, "") }
     settle.restart()
   }
   // The text is on this computer and about to show; there is nothing to report.
-  function arriving(email) { return readable(email) && !bodyOf(email) && (neededFromDisk(email) || textProc.running && fromDisk && app.emailKey(target) === app.emailKey(email)) }
+  function arriving(email) { return readable(email) && !bodyOf(email) && (neededFromDisk(email) || asking(diskProc, email)) }
   function retry() { mark(app.currentEmail, ""); start() }
   function put(map, key, value) { var next = Object.assign({}, map); next[key] = value; return next }
   function mark(email, state) { var next = Object.assign({}, states); next[app.emailKey(email)] = state; states = next }
   function start() {
     var email = app.currentEmail
-    if (!app.reading || textProc.running || !readable(email)) return
-    var disk = neededFromDisk(email)
-    if (!disk && (!neededFromGmail(email) || stateOf(email))) return
-    target = email
-    fromDisk = disk
+    if (!app.reading || !readable(email) || asking(diskProc, email)) return
     var key = app.emailKey(email)
-    if (disk) askedDisk = put(askedDisk, key, Number(email.bodyAt || 0))
-    else { askedGmail = put(askedGmail, key, Number(email.dateSort || 0)); mark(email, "loading") }
-    textProc.asked = generation
-    textProc.running = true
+    if (neededFromDisk(email)) {
+      if (diskProc.running) return
+      askedDisk = put(askedDisk, key, Number(email.bodyAt || 0))
+      diskProc.ask(email)
+    } else if (!textProc.running && neededFromGmail(email) && !states[key]) {
+      askedGmail = put(askedGmail, key, Number(email.dateSort || 0))
+      mark(email, "loading")
+      textProc.ask(email)
+    }
   }
   // Keeps the last messages opened and lets go of the rest.
   function remember(key) {
@@ -125,30 +129,38 @@ Item {
 
   // Requests go over stdin, never argv.
   // The helper gives up by itself before this.
+  Timer { interval: 30000; running: diskProc.running; onTriggered: diskProc.running = false }
   Timer { interval: 30000; running: textProc.running; onTriggered: textProc.running = false }
   Timer { interval: 30000; running: pictureProc.running; onTriggered: pictureProc.running = false }
-  Process {
-    id: textProc
-    property string output: ""
+  component TextJob: Process {
+    id: job
+    property var email: null
+    property bool stored: false
     property int asked: 0
+    property string output: ""
+    function ask(which) { email = which; asked = fetcher.generation; running = true }
     command: ["node", fetcher.helper]
     stdinEnabled: true
-    onStarted: { output = ""; write(JSON.stringify({ account: fetcher.target.account, threadId: fetcher.target.threadId, stored: fetcher.fromDisk }) + "\n") }
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: textProc.output = text }
+    onStarted: { output = ""; write(JSON.stringify({ account: email.account, threadId: email.threadId, stored: stored }) + "\n") }
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: job.output = text }
     onExited: {
-      var state = "failed", key = fetcher.app.emailKey(fetcher.target)
-      if (asked !== fetcher.generation) { output = ""; fetcher.want(); return }
-      try {
-        var result = JSON.parse(output)
-        state = result.state || "failed"
-        if (result.body) fetcher.bodies = fetcher.put(fetcher.bodies, key, result.body)
-      } catch (_) {}
+      var state = "failed", key = fetcher.app.emailKey(email)
+      if (asked === fetcher.generation) {
+        try {
+          var result = JSON.parse(output)
+          state = result.state || "failed"
+          if (result.body) fetcher.bodies = fetcher.put(fetcher.bodies, key, result.body)
+        } catch (_) {}
+        fetcher.remember(key)
+        if (!stored) fetcher.mark(email, state === "ok" ? "" : state)
+      }
       output = ""
-      fetcher.remember(key)
-      if (!fetcher.fromDisk) fetcher.mark(fetcher.target, state === "ok" ? "" : state)
       fetcher.want()
     }
   }
+  // Apart, so a text kept on this computer never waits for Gmail.
+  TextJob { id: diskProc; stored: true }
+  TextJob { id: textProc }
   Process {
     id: pictureProc
     property string output: ""

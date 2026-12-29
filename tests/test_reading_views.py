@@ -30,6 +30,7 @@ Item { property string text; property string iconText; property string tooltipTe
 process.stdin.once('data', data => {
   const ask = JSON.parse(data);
   fs.appendFileSync(process.env.ASKED, JSON.stringify(ask) + '\\n');
+  if (ask.threadId === 'slow') return setTimeout(() => process.exit(0), 20000);
   if (ask.images) console.log(JSON.stringify({ state: 'ok', images: ask.images.map(pick => ({ ...pick, path: '' })) }));
   else console.log(JSON.stringify({ state: 'ok', body: { capturedAt: ask.stored ? 5 : Date.now(), fetched: !ask.stored, messages: [{ text: 'x' }] } }));
   process.exit(0);
@@ -68,7 +69,10 @@ Scope {
       else if (step === 5) root.show("many", root.letter(30, "attached"))
       else if (step === 6) { app.reading = false; root.show("closed", root.letter(2, "attached")) }
       else if (step === 7) { app.reading = true; root.show("stored", root.letter(0, ""), { provider: "hey", bodyAt: 5 }) }
-      else if (step === 8) { console.log("STORED", !!fetcher.bodyOf(app.currentEmail)); Qt.quit() }
+      else if (step === 8) { console.log("STORED", !!fetcher.bodyOf(app.currentEmail)); root.show("slow", root.letter(0, "")) }
+      else if (step === 9) root.show("kept", root.letter(0, ""), { provider: "hey", bodyAt: 5 })
+      else if (step === 10) { console.log("KEPT", !!fetcher.bodyOf(app.currentEmail)); root.show("behind", root.letter(0, "")) }
+      else if (step === 11) { console.log("BEHIND", fetcher.stateOf(app.currentEmail)); Qt.quit() }
     }
   }
 }
@@ -105,3 +109,5 @@ with tempfile.TemporaryDirectory() as directory:
   check("a long row of pictures is requested whole, in parts", sorted(pictures.get("many", [])) == [6, 24], str(pictures) + output)
   check("nothing is requested while Mailbox is closed", "closed" not in pictures and "closed" not in texts, str(asked))
   check("a text already on this computer is read without Gmail", "STORED true" in output and "stored" not in texts, str(asked) + output)
+  check("a kept text does not wait for the request of another message", "slow" in texts and "KEPT true" in output, str(asked) + output)
+  check("a message waiting its turn says it is loading", "BEHIND loading" in output and "behind" not in texts, str(asked) + output)

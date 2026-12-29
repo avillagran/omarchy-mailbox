@@ -50,4 +50,18 @@ with tempfile.TemporaryDirectory() as directory:
     xml = '<feed xmlns="http://purl.org/atom/ns#"><title>Gmail - Inbox for remove@example.test</title><fullcount>0</fullcount></feed>'
     response = native(home, {'type': 'mailbox-feed-result', 'account': email, 'index': '0', 'state': 'ok', 'xml': xml})
     check('restored feed recreates account after identity verification', response.get('state') == 'ok' and email in json.loads((cache / 'bridge.json').read_text())['accounts'])
+    (cache / 'bridge.json').write_text('{broken')
+    inbox['emails'] = [{'account': 'other@example.test', 'threadId': 'T', 'body': 'PRIVATE', 'bodyAt': 1}]
+    (cache / 'inbox.json').write_text(json.dumps(inbox))
+    result = settings('clear-bodies')
+    check('an unreadable store does not keep texts in the other copy', result.returncode != 0 and 'PRIVATE' not in (cache / 'inbox.json').read_text(), str(result.stderr))
+    (cache / 'bridge.json').unlink()
+    lock = cache / 'cache.lock'
+    lock.write_text('left by a killed host')
+    os.utime(lock, (1, 1))
+    check('a lock left behind is taken over and released', settings('clear-bodies').returncode == 0 and not lock.exists())
+    lock.write_text('in use')
+    check('a lock in use is respected', settings('clear-bodies').returncode != 0 and lock.read_text() == 'in use')
+    lock.unlink()
+    check('no helper files stay beside the lock', not list(cache.glob('cache.lock.*')))
 print('Account removal integration checks passed')

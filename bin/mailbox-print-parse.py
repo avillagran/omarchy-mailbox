@@ -225,7 +225,7 @@ class Page(HTMLParser):
         shown = {(item.get('th'), item.get('attid')) for item in images}
         for item in raw['files']:
             entry = dict(name=item['name'] or 'attachment', size=item['size'], **item['ref'])
-            if re.search(r'\.(?:png|jpe?g|gif|webp|bmp|avif|jfif)$', entry['name'], re.I):
+            if re.search(r'\.(?:png|jpe?g|gif|webp|bmp|jfif)$', entry['name'], re.I):
                 if (entry['th'], entry['attid']) not in shown:
                     images.append(dict(kind='attached', **entry))
             else:

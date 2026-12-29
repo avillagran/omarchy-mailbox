@@ -59,36 +59,38 @@ function write(value) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   atomicWrite(file, JSON.stringify(value, null, 2) + '\n');
 }
-// Texts and pictures, in the store and in the copy the bar once kept.
-function purgeBodies() {
+// Applies one change to the store and to the copy the bar reads. A file that
+// cannot be rewritten does not keep the other from being cleaned.
+function rewriteCaches(change) {
   images.clear();
   withCacheLock(() => {
+    let failed = null;
     for (const name of ['bridge.json', 'inbox.json']) {
       const target = path.join(CACHE_DIR, name);
-      let data;
-      try { data = readJson(target, LIMITS.cache); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
-      const lists = [data.emails, ...Object.values(data.accounts || {}).flatMap(account => [account?.emails, account?.messages])];
-      for (const message of lists.filter(Array.isArray).flat()) { delete message.body; delete message.bodyState; delete message.bodyAt; }
-      atomicWrite(target, JSON.stringify(data));
+      try {
+        const data = readJson(target, LIMITS.cache);
+        change(data);
+        atomicWrite(target, JSON.stringify(data));
+      } catch (error) { if (error.code !== 'ENOENT') failed = failed || error; }
     }
+    if (failed) throw failed;
+  });
+}
+function purgeBodies() {
+  rewriteCaches(data => {
+    const lists = [data.emails, ...Object.values(data.accounts || {}).flatMap(account => [account?.emails, account?.messages])];
+    for (const message of lists.filter(Array.isArray).flat()) { delete message.body; delete message.bodyState; delete message.bodyAt; }
   });
 }
 function initials(value) {
   return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
 }
 function purgeRemovedAccounts(removed) {
-  images.clear();
-  withCacheLock(() => {
-    for (const name of ['bridge.json', 'inbox.json']) {
-      const target = path.join(CACHE_DIR, name);
-      let data;
-      try { data = readJson(target, LIMITS.cache); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
-      if (Array.isArray(data.accounts)) data.accounts = data.accounts.filter(account => !removed.has(account.email));
-      else data.accounts = Object.fromEntries(Object.entries(data.accounts || {}).filter(([email]) => !removed.has(email)));
-      if (Array.isArray(data.emails)) data.emails = data.emails.filter(email => !removed.has(email.account));
-      if (Array.isArray(data.accounts)) data.total = data.accounts.reduce((sum, account) => sum + Number(account.unread || 0), 0);
-      atomicWrite(target, JSON.stringify(data));
-    }
+  rewriteCaches(data => {
+    if (Array.isArray(data.accounts)) data.accounts = data.accounts.filter(account => !removed.has(account.email));
+    else data.accounts = Object.fromEntries(Object.entries(data.accounts || {}).filter(([email]) => !removed.has(email)));
+    if (Array.isArray(data.emails)) data.emails = data.emails.filter(email => !removed.has(email.account));
+    if (Array.isArray(data.accounts)) data.total = data.accounts.reduce((sum, account) => sum + Number(account.unread || 0), 0);
   });
 }
 

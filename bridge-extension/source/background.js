@@ -142,16 +142,6 @@ function declaredSize(bytes) {
     if (kind === 'VP8L') { const bits = view.getUint32(21, true); return [1 + (bits & 0x3fff), 1 + ((bits >>> 14) & 0x3fff)]; }
     return kind === 'VP8 ' ? [view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff] : null;
   }
-  if (name(4, 8) === 'ftypavif') {
-    // Every image inside the file declares its own size; the largest counts.
-    let size = null;
-    for (let at = 12; at + 16 < Math.min(bytes.length, 65536); at++) {
-      if (name(at, 4) !== 'ispe') continue;
-      const found = [view.getUint32(at + 8), view.getUint32(at + 12)];
-      if (!size || found[0] * found[1] > size[0] * size[1]) size = found;
-    }
-    return size;
-  }
   if (view.getUint16(0) !== 0xffd8) return null;
   for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff;) {
     const marker = bytes[at + 1];
