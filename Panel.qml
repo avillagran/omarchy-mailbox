@@ -836,7 +836,7 @@ Panel {
         elide: Text.ElideRight
         // Long localized titles shrink instead of pushing the buttons past
         // the panel edge. The trailing controls keep their natural width.
-        width: Math.min(implicitWidth, Math.max(0, headerRow.width - x - inboxZeroButton.width - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesReveal.width - 6 * headerRow.spacing))
+        width: Math.min(implicitWidth, Math.max(0, headerRow.width - x - inboxZeroButton.width - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesReveal.width - 6 * headerRow.spacing - 1))
         anchors.verticalCenter: parent.verticalCenter
       }
       Button {
@@ -859,7 +859,9 @@ Panel {
       Item {
         // Leave exactly the room the trailing buttons need so they never
         // overflow the panel, even while the Preferences label animates.
-        width: Math.max(0, parent.width - x - viewSwitch.width - refreshButton.width - preferencesReveal.width - 3 * headerRow.spacing)
+        // A row skips an item of no width and never places it again, so this
+        // keeps one pixel and measures from the button before it.
+        width: Math.max(1, headerRow.width - markReadButton.x - markReadButton.width - viewSwitch.width - refreshButton.width - preferencesReveal.width - 4 * headerRow.spacing)
         height: Style.space(28)
         Row {
           id: headerSyncStatus
@@ -879,6 +881,8 @@ Panel {
           }
           Text {
             textFormat: Text.PlainText
+            // The turning icon says enough where the words do not fit.
+            visible: implicitWidth + 2 * Style.space(20) <= headerSyncStatus.parent.width
             text: root.t("syncingTabs")
             color: root.softText
             font.family: Style.font.family

@@ -33,17 +33,16 @@ BarWidget {
   property string fetchMessage: ""
   property bool syncing: false
   property var i18nCatalog: ({})
-  property string language: "en"
+  // Follow the display language chosen in Omarchy, live. The catalog has one
+  // entry per language, so a region such as es-MX uses its base language.
+  readonly property string language: {
+    var code = String(Commons.I18n.language || "en").split("-")[0]
+    return code === "nb" || code === "nn" ? "no" : code
+  }
   property var msgids: ({"invalidResponse":"Mailbox received an invalid response.","syncingTabs":"Synchronizing open Gmail tabs…","accountUnreadTooltip":"%1 · %2 unread","gmailUnreadInbox":"Gmail unread Inbox","bodyTooLarge":"Message content is too large to cache. Open it in Gmail.","bodyNotCached":"Message content is not cached. Open it in Gmail or enable downloads in settings.","manualInstallInstruction":"Open chrome://extensions, enable Developer mode, choose Load unpacked, and select %1","installFailed":"Install failed: %1","updateInstalledRestart":"Extension installed. Restart the browser to finish.","installCancelled":"Install failed or was cancelled: %1","browserRestarted":"Browser restarted · synchronizing Gmail…","restartFailed":"Restart failed: %1","removalReadyRestart":"Extension removal is ready · restart the browser","pluginUpdated":"Extension %1 is active","updateReadyRestart":"Update %1 ready · restart the browser (active %2)","none":"none","updateAvailable":"Update available: %1 → %2","extensionNotInstalled":"Extension not installed","extensionCheckFailed":"Could not check the extension","uninstallFailed":"Uninstall failed: %1","removalPreparedRestart":"Extension removal prepared. Restart the browser to finish.","uninstallCancelled":"Uninstall failed or was cancelled.","saved":"Saved","settingsSaveFailed":"Could not save settings.","shortcutSaveFailed":"Could not save shortcut.","shortcutSaved":"Saved · SUPER+SHIFT+%1","shortcutFailed":"Shortcut failed: %1","installingBridge":"Installing Mailbox Local Bridge…","removingBridge":"Removing Mailbox Local Bridge…","restartingBrowser":"Restarting browser…","checkingExtension":"Checking extension…","saving":"Saving…","clearingBodies":"Clearing downloaded content…","useOneLetter":"Use one letter from A to Z.","unreadAll":"%1 unread in all Inboxes","unreadInbox":"%1 unread in Inbox","markAsRead":"Mark as read","connect":"Connect","accountBadges":"Account badges","themeColorsHint":"Choose among 9 live Omarchy theme colors: Accent plus the theme’s basic Red, Yellow, Orange, Green, Cyan, Blue, Magenta, and Brown.","inboxSource":"Inbox source: %1 · profile %2","unknown":"unknown","defaultProfile":"Default","installBridgeHint":"Install Mailbox Local Bridge in the default browser. It reads only open Gmail tabs locally. Restart that browser once after installing.","installInBrowser":"Install in browser","restartBrowser":"Restart browser","restartBrowserHint":"Restart the default browser after installing or updating Mailbox Local Bridge.","openClosePanel":"Open/close panel","storedMessagesPerAccount":"Stored messages per account","downloadEmailContent":"Download email content","downloadEmailContentHint":"Store email content locally so messages can be expanded in the panel.","clearDownloadedContent":"Clear downloaded content","gmailNotConnected":"Gmail is not connected for this account. Open its Inbox to connect it.","installBridge":"Install bridge","openGmail":"Open Gmail","openInbox":"Open Inbox","noSubject":"(no subject)"})
   function t(key) { var msgid = root.msgids[key] || key; var selected = root.i18nCatalog[root.language] || {}; return selected[msgid] !== undefined ? selected[msgid] : msgid }
   function tf(key, values) { var result = root.t(key); for (var i = 0; i < values.length; i++) result = result.replace("%" + (i + 1), values[i]); return result }
   FileView { path: Qt.resolvedUrl("i18n.json").toString().replace("file://", ""); printErrors: true; onLoaded: { try { root.i18nCatalog = JSON.parse(text()) } catch (_) { root.i18nCatalog = ({}) } } }
-  Process {
-    id: localeProc
-    command: ["localectl", "status"]
-    running: false
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: function() { var match = text.match(/LANG=([A-Za-z]+)/); var locale = match ? match[1] : Qt.locale().name; root.language = String(locale || "en").split(/[_.-]/)[0].toLowerCase() } }
-  }
   property var themePalette: ({})
   FileView { id: barThemeColors; path: Commons.Color.currentThemePath + "/colors.toml"; watchChanges: true; printErrors: false; onLoaded: root.loadThemePalette(text()); onFileChanged: reload() }
   Connections {
@@ -255,5 +254,5 @@ BarWidget {
     }
   }
 
-  Component.onCompleted: { localeProc.running = true; root.refresh() }
+  Component.onCompleted: { root.refresh() }
 }

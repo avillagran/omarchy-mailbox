@@ -105,6 +105,8 @@ def test_i18n():
   catalog = json.loads((ROOT / "i18n.json").read_text())
   english = catalog["en"]
   keys = set(english) - {""}
+  bar = (ROOT / "BarWidget.qml").read_text()
+  check("interface follows Omarchy's display language", "Commons.I18n.language" in bar and "localectl" not in bar)
   check("i18n has 19 locales", len(catalog) == 19, str(sorted(catalog)))
   check("i18n has 119 message IDs", len(keys) == 119, str(len(keys)))
   check("automatic Brave setup is localized", catalog["es"]["Install in Brave"] == "Instalar en Brave")
