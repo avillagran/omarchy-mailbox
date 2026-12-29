@@ -4,6 +4,14 @@
 const HOST = 'io.github.avillagran.mailbox';
 const status = document.getElementById('status');
 
+const PASTE = 'Your text is on the clipboard and saved in Mailbox. Open Reply in the message and paste it with Ctrl+V.';
+const FAILED = {
+  page: 'the page did not answer',
+  thread: 'the conversation did not open',
+  button: 'the reply box did not open',
+  text: 'the reply box did not take the text'
+};
+
 function say(text) { status.textContent = text; }
 function nativeRequest(message) {
   return new Promise(resolve => chrome.runtime.sendNativeMessage(HOST, message, response => resolve(chrome.runtime.lastError ? null : response)));
@@ -37,6 +45,10 @@ async function main() {
     if (!result) await new Promise(resolve => setTimeout(resolve, 500));
   }
   if (result?.ok) { window.close(); return; }
-  say('The reply text is on the clipboard. Open Reply in the message and paste it with Ctrl+V.');
+  if (draft.provider === 'hey') { say(PASTE); return; }
+  // Come back to the front: left behind the message, nobody would read this.
+  say(`Mailbox could not write the reply in Gmail (${FAILED[result?.failed] || FAILED.page}). ${PASTE}`);
+  const own = await chrome.tabs.getCurrent();
+  if (own) await chrome.tabs.update(own.id, { active: true });
 }
 main();

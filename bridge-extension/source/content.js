@@ -174,36 +174,71 @@
     timer = setTimeout(() => { const forced = forceNext; forceNext = false; snapshotInbox(forced); publishConversation(); }, 250);
   }
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const visible = node => node.offsetParent !== null;
+  // Gmail swaps the thread id in the address for one of its own as soon as the
+  // conversation opens, and until then the page still shows the previous one.
+  // So the open thread is recognised by what the page says: its heading, or its
+  // first message, which shares the id of the thread. The address only counts
+  // when the page names nothing.
+  function threadIsOpen(threadId) {
+    const names = [...document.querySelectorAll('h2[data-legacy-thread-id], h2[data-thread-perm-id], div.adn[data-legacy-message-id]')].filter(visible);
+    if (!names.length || !/^[a-f0-9]{1,16}$/.test(threadId)) return !!threadId && threadIdFromUrl(location.href) === threadId;
+    const permanent = `thread-f:${BigInt(`0x${threadId}`)}`;
+    return names.some(node => node.getAttribute('data-legacy-thread-id') === threadId
+      || node.getAttribute('data-thread-perm-id') === permanent
+      || node.getAttribute('data-legacy-message-id') === threadId);
+  }
+  const squash = value => String(value || '').replace(/\s+/g, ' ').trim();
+  // A click for controls that only listen to the separate mouse events.
+  function press(node) {
+    for (const type of ['mouseover', 'mousedown', 'mouseup', 'click']) node.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0 }));
+  }
   // Fill the reply box for a reply prepared in Mailbox. Gmail only: HEY keeps
-  // the text on the clipboard. The message is left for the user to send.
+  // the text on the clipboard. The message is left for the user to review.
+  // Resolves to '' when the text is in place, or to the step that failed.
   async function composeReply(threadId, value) {
-    if (heyProvider) return false;
-    const deadline = Date.now() + 15000;
-    let clicked = false;
-    let editor = null;
+    if (heyProvider) return 'provider';
+    const wanted = squash(value);
+    const deadline = Date.now() + 25000;
+    let step = 'thread';
+    let clicks = 0;
+    let clickedAt = 0;
     while (Date.now() < deadline) {
-      if (!threadId || location.hash.includes(threadId)) {
-        editor = [...document.querySelectorAll('div[contenteditable="true"][g_editable="true"]')].find(node => node.offsetParent !== null);
-        if (editor) break;
-        const reply = [...document.querySelectorAll('.ams.bkH[role="button"], .ams.bkH')].find(node => node.offsetParent !== null);
-        if (reply && !clicked) { reply.click(); clicked = true; }
+      if (!threadIsOpen(threadId)) step = 'thread';
+      else {
+        // Only the box inside the conversation: a separate compose window may
+        // be open for somebody else.
+        const editor = [...document.querySelectorAll('[role="main"] div[contenteditable="true"][g_editable="true"]')].find(visible);
+        if (editor) {
+          step = 'text';
+          // Pressing Mailbox's button twice must not paste the text twice.
+          if (!wanted || squash(editor.innerText).includes(wanted)) return '';
+          editor.focus();
+          value.split(/\r?\n/).forEach((line, index) => {
+            if (index > 0) document.execCommand('insertLineBreak');
+            if (line) document.execCommand('insertText', false, line);
+          });
+          // Gmail may still be building the box, so look again before saying it is done.
+          await sleep(600);
+          if (editor.isConnected && squash(editor.innerText).includes(wanted)) return '';
+          if (editor.isConnected && squash(editor.innerText)) return step;
+          continue;
+        }
+        step = 'button';
+        const button = [...document.querySelectorAll('[role="main"] .ams.bkH')].filter(visible).pop();
+        if (button && clicks < 2 && Date.now() - clickedAt > 3000) {
+          if (clicks === 0) button.click(); else press(button);
+          clicks++;
+          clickedAt = Date.now();
+        }
       }
       await sleep(250);
     }
-    if (!editor) return false;
-    editor.focus();
-    // Pressing Mailbox's button twice must not paste the text twice.
-    if (value.trim() && (editor.innerText || '').includes(value.trim())) return true;
-    const lines = value.split(/\r?\n/);
-    lines.forEach((line, index) => {
-      if (index > 0) document.execCommand('insertLineBreak');
-      if (line) document.execCommand('insertText', false, line);
-    });
-    return true;
+    return step;
   }
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === 'mailbox-compose-reply' && typeof message.text === 'string') {
-      composeReply(String(message.threadId || ''), message.text.slice(0, 200000)).then(ok => sendResponse({ ok }), () => sendResponse({ ok: false }));
+      composeReply(String(message.threadId || ''), message.text.slice(0, 200000)).then(failed => sendResponse({ ok: !failed, failed }), () => sendResponse({ ok: false, failed: 'page' }));
       return true;
     }
     if (message?.type === 'mailbox-refresh') publish(true);

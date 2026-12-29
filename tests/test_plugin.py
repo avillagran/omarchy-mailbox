@@ -235,8 +235,8 @@ def test_marketplace_structure():
   marketplace_manifests = [path for path in ROOT.rglob("manifest.json") if len(path.relative_to(ROOT).parts) <= 2]
   check("marketplace sees exactly one root plugin manifest", marketplace_manifests == [ROOT / "manifest.json"], str(marketplace_manifests))
   check("marketplace plugin ID is namespaced and non-reserved", manifest["id"].startswith("io.github.avillagran.") and not manifest["id"].startswith("omarchy."))
-  check("plugin version advances with the reader", manifest["version"] == "0.1.0", manifest["version"])
-  check("extension version advances with narrower Google permissions", json.loads((ROOT / "bridge-extension/source/manifest.json").read_text())["version"] == "0.1.2")
+  check("plugin version advances with the reader", manifest["version"] == "0.1.1", manifest["version"])
+  check("extension version advances with narrower Google permissions", json.loads((ROOT / "bridge-extension/source/manifest.json").read_text())["version"] == "0.1.3")
   check("README documents Gmail and HEY support", "Gmail and HEY" in readme and "https://app.hey.com/*" in readme)
   check("marketplace root README documents installation", "## Installation" in readme and "omarchy plugin add" in readme)
   check("marketplace root README documents removal", "## Removal" in readme and "omarchy plugin remove" in readme)
@@ -718,7 +718,7 @@ def test_browser_installer():
       EXTENSION_ID: {"path": str(ROOT / "bridge-extension/source"), "location": 8}
     }}}))
     chromium_loaded = json.loads(run(["node", str(ROOT / "bin/mailbox-bridge-status.js"), "--chromium"], env=status_env).stdout)
-    check("command-line Chromium extension reports active without a cached manifest or state field", chromium_loaded["installed"] and chromium_loaded["upToDate"] and chromium_loaded["loadedVersion"] == "0.1.2", str(chromium_loaded))
+    check("command-line Chromium extension reports active without a cached manifest or state field", chromium_loaded["installed"] and chromium_loaded["upToDate"] and chromium_loaded["loadedVersion"] == "0.1.3", str(chromium_loaded))
     (chromium_profile / "Preferences").write_text(json.dumps({"extensions": {"settings": {
       EXTENSION_ID: {"path": str(ROOT / "bridge-extension/source"), "location": 8, "state": 1}
     }}}))
@@ -1019,6 +1019,61 @@ process.stdout.write(JSON.stringify(launched));
     skip('real Qt keyboard interaction suite', 'qmltestrunner is not installed')
 
 
+def test_reply_reaches_the_open_thread():
+  # Gmail replaces the thread id in the address once a conversation opens.
+  script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+const ID = '18c0ffee18c0ffee', OTHER = '18c0ffee00000001', TEXT = 'Line one\n\nLine two';
+async function reply({ hash, names, shown, foreign }) {
+  let now = 0, clicks = 0, editor = null, handler = null;
+  const node = (attrs, extra = {}) => ({ offsetParent: {}, isConnected: true, innerText: '', getAttribute: name => attrs[name] ?? null, closest: () => null, focus() {}, ...extra });
+  const heading = names.map(attrs => node(attrs));
+  const button = node({}, { click() { clicks++; editor = node({}); } });
+  const popup = node({});
+  const document = {
+    documentElement: {}, activeElement: null, addEventListener() {}, querySelector: () => null,
+    querySelectorAll(selector) {
+      if (selector.startsWith('h2[')) return heading;
+      if (selector.includes('.ams.bkH')) return shown ? [button] : [];
+      if (selector.startsWith('[role="main"]')) return editor ? [editor] : [];
+      if (selector.includes('g_editable')) return foreign ? [popup] : [];
+      return [];
+    },
+    execCommand(name, _, value) { editor.innerText += name === 'insertLineBreak' ? '\n' : value; }
+  };
+  const context = {
+    location: { hostname: 'mail.google.com', pathname: '/mail/u/1/', href: `https://mail.google.com/mail/u/1/${hash}`, hash },
+    document, Notification: { permission: 'granted' }, URL, Set, WeakSet, JSON, Promise, BigInt, Date: { now: () => now, parse: Date.parse },
+    setTimeout: (fn, ms) => { now += ms; setImmediate(fn); return 1; }, clearTimeout() {}, setInterval() {}, clearInterval() {},
+    window: { addEventListener() {} }, MutationObserver: class { observe() {} disconnect() {} },
+    chrome: { runtime: { id: 'own', sendMessage() {}, onMessage: { addListener: fn => { handler = fn; } } } }
+  };
+  context.globalThis = context;
+  vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+  const result = await new Promise(resolve => handler({ type: 'mailbox-compose-reply', threadId: ID, text: TEXT }, {}, resolve));
+  return { ok: result.ok, failed: result.failed, clicks, text: editor?.innerText ?? null, popup: popup.innerText };
+}
+(async () => {
+  const renamed = '#inbox/FMfcgzExampleExampleExampleExampl';
+  for (const attrs of [{ 'data-legacy-thread-id': ID }, { 'data-thread-perm-id': `thread-f:${BigInt('0x' + ID)}` }, { 'data-legacy-message-id': ID }]) {
+    const done = await reply({ hash: renamed, names: [attrs], shown: true, foreign: true });
+    assert.deepStrictEqual([done.ok, done.clicks, done.text, done.popup], [true, 1, TEXT, ''], JSON.stringify(attrs));
+  }
+  const early = await reply({ hash: `#inbox/${ID}`, names: [{ 'data-legacy-thread-id': OTHER }], shown: true });
+  assert.deepStrictEqual([early.ok, early.failed, early.clicks], [false, 'thread', 0], 'the previous conversation is never answered');
+  const closed = await reply({ hash: renamed, names: [{ 'data-legacy-thread-id': ID }], shown: false });
+  assert.deepStrictEqual([closed.ok, closed.failed], [false, 'button']);
+  console.log('ok');
+})().catch(error => { console.error(error); process.exit(1); });
+"""
+  result = run(["node", "-e", script, str(ROOT / "bridge-extension/source/content.js")])
+  check("reply is written in the right conversation after Gmail renames its address", result.returncode == 0 and "ok" in result.stdout, result.stderr[-800:])
+  page = (ROOT / "bridge-extension/source/reply.js").read_text()
+  check("a reply that could not be written says so in front", "chrome.tabs.getCurrent()" in page and "active: true });\n}" in page)
+
+
 def test_gmail_compose_is_left_alone():
   script = r"""
 const assert = require('assert');
@@ -1108,6 +1163,7 @@ def main():
   test_versions()
   test_hey_provider()
   test_gmail_compose_is_left_alone()
+  test_reply_reaches_the_open_thread()
   test_marketplace_structure()
   test_panel_badge_propagation()
   test_mark_as_read_keeps_messages()
