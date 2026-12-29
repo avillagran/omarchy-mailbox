@@ -177,7 +177,9 @@ Item {
             sourceComponent: Column {
               id: letter
               readonly property var content: MailText.split(part.message.text)
-              property bool quotedShown: false
+              readonly property string messageKey: reader.mailKey + "\u0001" + part.index
+              property string quotedShownFor: ""
+              readonly property bool quotedShown: quotedShownFor === messageKey
               width: conversation.width
               spacing: Style.space(8)
               bottomPadding: Style.space(12)
@@ -219,7 +221,7 @@ Item {
                 text: letter.quotedShown ? reader.app.t("Hide quoted text") : reader.app.t("Show quoted text")
                 bordered: true
                 fontSize: Style.font.bodySmall
-                onClicked: letter.quotedShown = !letter.quotedShown
+                onClicked: letter.quotedShownFor = letter.quotedShown ? "" : letter.messageKey
               }
               MailPictures { width: parent.width; app: reader.app; mail: reader.mail; message: part.message }
               Text {
@@ -278,7 +280,7 @@ Item {
           wrapMode: Text.Wrap
         }
         Rectangle {
-          visible: !!reader.mail && !reader.mail.notification
+          visible: !!reader.mail && !reader.mail.notification && !reader.app.fetcher.arriving(reader.mail)
           width: Math.min(parent.width, column74.advanceWidth)
           height: notice.implicitHeight + Style.space(24)
           radius: Style.cornerRadius
@@ -293,6 +295,8 @@ Item {
               textFormat: Text.PlainText
               width: parent.width
               text: reader.mail && reader.mail.bodyState === "too-large" || reader.loadState === "too-large" ? reader.app.t("bodyTooLarge")
+                : !reader.app.downloadBodies ? reader.app.t("bodyNotCached")
+                : reader.loadState === "browser-closed" && reader.app.bridgeNeedsUpdate ? reader.app.t("Enable or reload Mailbox Local Bridge in chrome://extensions.")
                 : !reader.loadable ? reader.app.tf("Only the preview is on this computer. Open the message in %1 once to read it here.", [reader.provider])
                 : reader.loadState === "browser-closed" ? reader.app.tf("Open %1 to load this message here.", [reader.app.browserDisplayName(reader.app.bridgeBrowserTarget || reader.app.bridgeDefaultBrowser)])
                 : reader.failed ? reader.app.t("The message could not be loaded.") : reader.app.t("Loading the message…")

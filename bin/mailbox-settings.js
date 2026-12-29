@@ -8,6 +8,7 @@ const { readText, readJson, readStdinJson, LIMITS } = require(path.join(__dirnam
 const { spawnSync } = require('child_process');
 const { removedAccounts } = require('./mailbox-accounts.js');
 const images = require('./mailbox-images.js');
+const { CACHE_DIR, withCacheLock } = require('./mailbox-cache-lock.js');
 
 const file = path.join(os.homedir(), '.config', 'omarchy', 'mailbox.json');
 const colors = new Set(['accent', 'urgent', 'foreground', 'muted', 'red', 'yellow', 'orange', 'green', 'cyan', 'blue', 'magenta', 'brown']);
@@ -20,6 +21,7 @@ async function runLocked() {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const result = spawnSync('flock', ['-x', '-w', '10', `${file}.lock`, process.execPath, __filename, ...process.argv.slice(2)], {
     input,
+    timeout: 30000,
     stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'],
     env: { ...process.env, MAILBOX_SETTINGS_LOCKED: '1' }
   });
@@ -57,34 +59,37 @@ function write(value) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   atomicWrite(file, JSON.stringify(value, null, 2) + '\n');
 }
+// Texts and pictures, in the store and in the copy the bar once kept.
 function purgeBodies() {
   images.clear();
-  const bridge = path.join(os.homedir(), '.cache', 'omarchy', 'mailbox', 'bridge.json');
-  try {
-    const data = readJson(bridge, LIMITS.cache);
-    for (const account of Object.values(data.accounts || {})) {
-      const messages = Array.isArray(account.emails) ? account.emails : (Array.isArray(account.messages) ? account.messages : []);
-      for (const message of messages) { delete message.body; delete message.bodyState; }
+  withCacheLock(() => {
+    for (const name of ['bridge.json', 'inbox.json']) {
+      const target = path.join(CACHE_DIR, name);
+      let data;
+      try { data = readJson(target, LIMITS.cache); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+      const lists = [data.emails, ...Object.values(data.accounts || {}).flatMap(account => [account?.emails, account?.messages])];
+      for (const message of lists.filter(Array.isArray).flat()) { delete message.body; delete message.bodyState; delete message.bodyAt; }
+      atomicWrite(target, JSON.stringify(data));
     }
-    atomicWrite(bridge, JSON.stringify(data));
-  } catch (_) {}
+  });
 }
 function initials(value) {
   return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
 }
 function purgeRemovedAccounts(removed) {
   images.clear();
-  const root = path.join(os.homedir(), '.cache', 'omarchy', 'mailbox');
-  for (const name of ['bridge.json', 'inbox.json']) {
-    const target = path.join(root, name);
-    let data;
-    try { data = readJson(target, LIMITS.cache); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
-    if (Array.isArray(data.accounts)) data.accounts = data.accounts.filter(account => !removed.has(account.email));
-    else data.accounts = Object.fromEntries(Object.entries(data.accounts || {}).filter(([email]) => !removed.has(email)));
-    if (Array.isArray(data.emails)) data.emails = data.emails.filter(email => !removed.has(email.account));
-    if (Array.isArray(data.accounts)) data.total = data.accounts.reduce((sum, account) => sum + Number(account.unread || 0), 0);
-    atomicWrite(target, JSON.stringify(data));
-  }
+  withCacheLock(() => {
+    for (const name of ['bridge.json', 'inbox.json']) {
+      const target = path.join(CACHE_DIR, name);
+      let data;
+      try { data = readJson(target, LIMITS.cache); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+      if (Array.isArray(data.accounts)) data.accounts = data.accounts.filter(account => !removed.has(account.email));
+      else data.accounts = Object.fromEntries(Object.entries(data.accounts || {}).filter(([email]) => !removed.has(email)));
+      if (Array.isArray(data.emails)) data.emails = data.emails.filter(email => !removed.has(email.account));
+      if (Array.isArray(data.accounts)) data.total = data.accounts.reduce((sum, account) => sum + Number(account.unread || 0), 0);
+      atomicWrite(target, JSON.stringify(data));
+    }
+  });
 }
 
 async function main() {

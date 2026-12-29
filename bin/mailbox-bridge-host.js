@@ -8,10 +8,11 @@ const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { readJson, LIMITS } = require(path.join(__dirname, 'mailbox-bounded-read.js'));
 const { removedAccounts } = require('./mailbox-accounts.js');
-const { canonicalThread, decimalThread } = require('./mailbox-threads.js');
+const { canonicalThread, decimalThread, keyFor, accountMessages } = require('./mailbox-threads.js');
+const { CACHE_DIR, ensureCacheDir, withCacheLock } = require('./mailbox-cache-lock.js');
 const { imageKey, store, MAX_IMAGE_BYTES } = require('./mailbox-images.js');
+const { sweepRequests } = require('./mailbox-fetch.js');
 
-const CACHE_DIR = path.join(os.homedir(), '.cache', 'omarchy', 'mailbox');
 const CACHE = path.join(CACHE_DIR, 'bridge.json');
 const SETTINGS = path.join(os.homedir(), '.config', 'omarchy', 'mailbox.json');
 const PENDING = path.join(CACHE_DIR, 'pending-account.json');
@@ -28,6 +29,8 @@ const MAX_ACCOUNT_BODY_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BODY_BYTES = 40 * 1024 * 1024;
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+// A browser that never finishes its message does not keep a host alive.
+const FRAME_DEADLINE_MS = 15 * 1000;
 // The panel waits seconds for an answer; an older request is abandoned.
 const REQUEST_MAX_AGE_MS = 60 * 1000;
 const MAX_REPORT_BYTES = 256 * 1024;
@@ -62,7 +65,7 @@ function slotAccounts() {
 function mappedAccount(index) { return clip(slotAccounts()[String(index || '')] || '', 320); }
 function rememberSlot(index, account) {
   if (!/^\d{1,3}$/.test(String(index)) || !account) return;
-  fs.mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
+  ensureCacheDir();
   const slots = slotAccounts(); slots[String(index)] = account;
   const bounded = Object.fromEntries(Object.entries(slots).filter(([key]) => /^\d{1,3}$/.test(key)).slice(-MAX_SLOTS));
   atomicWrite(SLOT_MAP, JSON.stringify(bounded));
@@ -101,34 +104,10 @@ function save(data) {
   const removed = removedAccounts();
   for (const email of removed) delete data.accounts[email];
   enforceTotalBodyBudget(data);
-  fs.mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
+  ensureCacheDir();
   data.schemaVersion = 2;
   data.updatedAt = Date.now();
   atomicWrite(CACHE, JSON.stringify(data));
-}
-function keyFor(message) {
-  if (message.threadId) return `thread:${canonicalThread(message.threadId)}`;
-  if (message.url) return `url:${clip(message.url, 2048)}`;
-  return `row:${clip(message.from, 512)}\u0000${clip(message.subject, 1024)}\u0000${clip(message.date, 128)}`;
-}
-function accountMessages(account) {
-  const rows = Array.isArray(account?.emails) ? account.emails : (Array.isArray(account?.messages) ? account.messages : []);
-  const byKey = new Map();
-  for (const stored of rows) {
-    const row = { ...stored, firstSeenAt: Number(stored.firstSeenAt || stored.lastSeenAt || Date.now()), lastSeenAt: Number(stored.lastSeenAt || stored.firstSeenAt || Date.now()) };
-    const threadId = canonicalThread(row.threadId);
-    if (threadId && threadId !== row.threadId) {
-      row.url = String(row.url || '').replace(row.threadId, threadId);
-      row.threadId = threadId;
-    }
-    row.key = threadId ? keyFor(row) : row.key || keyFor(row);
-    // Earlier versions kept the feed's copy and the page's copy of a message.
-    const twin = byKey.get(row.key);
-    if (!twin) { byKey.set(row.key, row); continue; }
-    const [older, newer] = twin.lastSeenAt <= row.lastSeenAt ? [twin, row] : [row, twin];
-    byKey.set(row.key, { ...older, ...newer, firstSeenAt: Math.min(older.firstSeenAt, newer.firstSeenAt), ...(newer.body || !older.body ? {} : { body: older.body, bodyState: older.bodyState }) });
-  }
-  return [...byKey.values()];
 }
 function bodyBytes(message) { return message.body ? Buffer.byteLength(JSON.stringify(message.body)) : 0; }
 // Only provider Inbox pages may be opened from the panel; anything else from the
@@ -205,7 +184,9 @@ function mergeSnapshot(data, message, prefs) {
   data.accounts[account] = merged;
   return merged;
 }
-function mergeThreadBody(data, message, prefs) {
+// Only savePage passes "fetched". What a mail page reports about itself never
+// counts as fetched, and cannot bring pictures or files along.
+function mergeThreadBody(data, message, prefs, fetched = false) {
   if (!prefs.downloadBodies) return false;
   const account = data.accounts[message.account];
   if (!account) return false;
@@ -214,12 +195,12 @@ function mergeThreadBody(data, message, prefs) {
   const row = rows.find(item => item.threadId === threadId);
   if (!row) return false;
   // What an open tab shows has no pictures, and may leave messages folded.
-  if (!message.fetched && row.body?.fetched && row.body.messages.length >= (message.messages || []).length) return false;
+  if (!fetched && row.body?.fetched && row.body.messages.length >= (message.messages || []).length) return false;
   const parts = Array.isArray(message.messages) ? message.messages.slice(0, MAX_THREAD_PARTS).map(part => ({
     messageId: clip(part.messageId, 512), from: clip(part.from, 512), date: clip(part.date, 128), text: clip(part.text, MAX_SINGLE_BODY_BYTES),
-    ...(message.fetched ? { address: clip(part.address, 320), images: part.images, files: part.files } : {})
+    ...(fetched ? { address: clip(part.address, 320), images: part.images, files: part.files } : {})
   })).filter(part => part.text.trim() || part.images?.length || part.files?.length) : [];
-  const body = { format: 'text/plain', capturedAt: Date.now(), complete: message.complete === true, ...(message.fetched ? { fetched: true } : {}), messages: parts };
+  const body = { format: 'text/plain', capturedAt: Date.now(), complete: message.complete === true, ...(fetched ? { fetched: true } : {}), messages: parts };
   const bytes = Buffer.byteLength(JSON.stringify(body));
   if (!parts.length) return false;
   if (bytes > MAX_SINGLE_BODY_BYTES) { delete row.body; row.bodyState = 'too-large'; return true; }
@@ -233,6 +214,7 @@ function mergeThreadBody(data, message, prefs) {
 
 // Requests the panel is waiting on, checked again before the browser acts.
 function requests() {
+  sweepRequests(REQUESTS, REQUEST_MAX_AGE_MS);
   let names = [];
   try { names = fs.readdirSync(REQUESTS).filter(name => /^[a-f0-9]{32}\.json$/.test(name)).slice(0, 64); } catch (_) { return []; }
   return names.flatMap(name => {
@@ -242,7 +224,8 @@ function requests() {
     } catch (_) { return []; }
   });
 }
-function answer(id, state) { atomicWrite(path.join(REQUESTS, `${id}.done`), JSON.stringify({ state, at: Date.now() })); }
+// One answer per browser: the one signed in to the account may not be the first.
+function answer(id, state) { atomicWrite(path.join(REQUESTS, `${id}.${crypto.randomBytes(4).toString('hex')}.done`), JSON.stringify({ state, at: Date.now() })); }
 function savePage(request, message) {
   if (message.state !== 'ok') return ['signed-out', 'unavailable', 'too-large', 'timeout', 'network-error'].includes(message.state) ? message.state : 'failed';
   if (typeof message.html !== 'string' || Buffer.byteLength(message.html) > MAX_PAGE_BYTES) return 'too-large';
@@ -250,10 +233,73 @@ function savePage(request, message) {
   if (parsed.status !== 0 || parsed.error) return 'unreadable';
   const page = JSON.parse(parsed.stdout);
   if (page.account !== request.account.toLowerCase()) return 'account-mismatch';
+  return withCacheLock(() => {
+    const data = load();
+    if (!mergeThreadBody(data, { account: request.account, threadId: request.threadId, complete: true, messages: page.messages }, settings(), true)) return 'unreadable';
+    save(data);
+    return 'ok';
+  });
+}
+
+// Everything that rereads and replaces the cache. Runs under its lock.
+function updateCache(message) {
+  if (message.type === 'mailbox-feed-result') {
+    if (removedAccounts().has(message.account)) { send({ ok: true, ignored: true }); return; }
+    const data = load();
+    const email = clip(message.account, 320);
+    if (!data.accounts[email] && settings().configuredAccounts.includes(email) && mappedAccount(message.index) === email) data.accounts[email] = { account: email, index: String(message.index), provider: 'gmail', emails: [] };
+    const account = data.accounts[email];
+    if (!account || account.provider === 'hey' || String(account.index) !== String(message.index)) throw new Error('Unknown feed account');
+    let state = ['network-error', 'timeout', 'signed-out', 'unavailable', 'too-large'].includes(message.state) ? message.state : 'invalid-feed';
+    if (message.state === 'ok' && typeof message.xml === 'string' && Buffer.byteLength(message.xml) <= 256 * 1024) {
+      const parsed = spawnSync('python3', ['-I', path.join(__dirname, 'mailbox-feed-parse.py')], {
+        input: message.xml, encoding: 'utf8', timeout: 2000, maxBuffer: 1024 * 1024
+      });
+      if (parsed.status === 0 && !parsed.error) {
+        const feed = JSON.parse(parsed.stdout);
+        if (feed.account === account.account.toLowerCase()) {
+          const index = String(account.index);
+          const emails = feed.emails.map(row => ({ ...row, dateTimestamp: Date.parse(row.date) || 0,
+            url: `https://mail.google.com/mail/u/${index}/#inbox/${canonicalThread(row.threadId)}` }));
+          mergeSnapshot(data, { account: account.account, provider: 'gmail', index, unread: feed.unread, emails }, settings());
+          state = 'ok';
+        } else state = 'account-mismatch';
+      }
+    }
+    const current = data.accounts[account.account];
+    current.reception = { state, checkedAt: Date.now(), lastSuccessAt: state === 'ok' ? Date.now() : Number(current.reception?.lastSuccessAt || 0), transport: 'gmail-feed' };
+    save(data);
+    send({ ok: true, state });
+    return;
+  }
+  const prefs = settings();
   const data = load();
-  if (!mergeThreadBody(data, { account: request.account, threadId: request.threadId, fetched: true, complete: true, messages: page.messages }, settings())) return 'unreadable';
+  const configured = new Set(prefs.configuredAccounts);
+  const provider = message.provider === 'hey' ? 'hey' : 'gmail';
+  const reported = clip(message.account, 320).toLowerCase();
+  if (provider === 'hey') {
+    message.account = message.accountVerified === true && reported.startsWith('hey:') ? reported : '';
+  } else {
+    const knownForIndex = Object.values(data.accounts || {}).find(account => configured.has(account.account) && String(account.index) === String(message.index));
+    const mapped = mappedAccount(message.index);
+    const pending = pendingAccount();
+    message.account = knownForIndex?.account || (configured.has(mapped) ? mapped : '') || (configured.has(reported) ? reported : '') || pending || (message.accountVerified === true ? reported : '');
+  }
+  message.provider = provider;
+  if (!message.account) throw new Error('Email account could not be verified');
+  if (removedAccounts().has(message.account)) { send({ ok: true, ignored: true }); return; }
+  if (!data.accounts[message.account] && Object.keys(data.accounts).length >= MAX_ACCOUNTS) throw new Error('Too many email accounts');
+  if (provider === 'gmail') rememberSlot(message.index, message.account);
+  if (message.type === 'mailbox-thread-body') {
+    const saved = mergeThreadBody(data, message, prefs);
+    if (saved) save(data);
+    send({ ok: true, saved, bodyDownloadsEnabled: prefs.downloadBodies });
+    return;
+  }
+  if (!Array.isArray(message.emails)) throw new Error('Invalid email snapshot');
+  const account = mergeSnapshot(data, message, prefs);
   save(data);
-  return 'ok';
+  send({ ok: true, bodyDownloadsEnabled: prefs.downloadBodies, allowedThreadIds: account.emails.map(row => row.threadId).filter(Boolean) });
 }
 
 function handle(message) {
@@ -286,7 +332,8 @@ function handle(message) {
         send({ ok: true });
         return;
       }
-      const state = request.kind === 'images' ? (message.state === 'ok' ? 'ok' : 'failed') : savePage(request, message);
+      let state = 'failed';
+      try { state = request.kind === 'images' ? (message.state === 'ok' ? 'ok' : 'failed') : savePage(request, message); } catch (_) {}
       answer(request.id, state);
       send({ ok: true, state });
       return;
@@ -303,39 +350,10 @@ function handle(message) {
       send({ ok: true, targets });
       return;
     }
-    if (message.type === 'mailbox-feed-result') {
-      if (removedAccounts().has(message.account)) { send({ ok: true, ignored: true }); return; }
-      const data = load();
-      const email = clip(message.account, 320);
-      if (!data.accounts[email] && settings().configuredAccounts.includes(email) && mappedAccount(message.index) === email) data.accounts[email] = { account: email, index: String(message.index), provider: 'gmail', emails: [] };
-      const account = data.accounts[email];
-      if (!account || account.provider === 'hey' || String(account.index) !== String(message.index)) throw new Error('Unknown feed account');
-      let state = ['network-error', 'timeout', 'signed-out', 'unavailable', 'too-large'].includes(message.state) ? message.state : 'invalid-feed';
-      if (message.state === 'ok' && typeof message.xml === 'string' && Buffer.byteLength(message.xml) <= 256 * 1024) {
-        const parsed = spawnSync('python3', ['-I', path.join(__dirname, 'mailbox-feed-parse.py')], {
-          input: message.xml, encoding: 'utf8', timeout: 2000, maxBuffer: 1024 * 1024
-        });
-        if (parsed.status === 0 && !parsed.error) {
-          const feed = JSON.parse(parsed.stdout);
-          if (feed.account === account.account.toLowerCase()) {
-            const index = String(account.index);
-            const emails = feed.emails.map(row => ({ ...row, dateTimestamp: Date.parse(row.date) || 0,
-              url: `https://mail.google.com/mail/u/${index}/#inbox/${canonicalThread(row.threadId)}` }));
-            mergeSnapshot(data, { account: account.account, provider: 'gmail', index, unread: feed.unread, emails }, settings());
-            state = 'ok';
-          } else state = 'account-mismatch';
-        }
-      }
-      const current = data.accounts[account.account];
-      current.reception = { state, checkedAt: Date.now(), lastSuccessAt: state === 'ok' ? Date.now() : Number(current.reception?.lastSuccessAt || 0), transport: 'gmail-feed' };
-      save(data);
-      send({ ok: true, state });
-      return;
-    }
     if (message.type === 'bridge-health' || message.type === 'bridge-diagnostics') {
       const file = path.join(CACHE_DIR, message.type === 'bridge-health' ? 'bridge-health.json' : 'bridge-diagnostics.json');
       if (Buffer.byteLength(JSON.stringify(message)) > MAX_REPORT_BYTES) throw new Error('Bridge report too large');
-      fs.mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
+      ensureCacheDir();
       atomicWrite(file, JSON.stringify({ ...message, receivedAt: Date.now() }));
       send({ ok: true });
       return;
@@ -351,39 +369,13 @@ function handle(message) {
       send({ ok: true, provider: draft.provider === 'hey' ? 'hey' : 'gmail', url, threadId: clip(draft.threadId, 256), text: clip(draft.text, 200000) });
       return;
     }
-    const prefs = settings();
-    const data = load();
-    const configured = new Set(prefs.configuredAccounts);
-    const provider = message.provider === 'hey' ? 'hey' : 'gmail';
-    const reported = clip(message.account, 320).toLowerCase();
-    if (provider === 'hey') {
-      message.account = message.accountVerified === true && reported.startsWith('hey:') ? reported : '';
-    } else {
-      const knownForIndex = Object.values(data.accounts || {}).find(account => configured.has(account.account) && String(account.index) === String(message.index));
-      const mapped = mappedAccount(message.index);
-      const pending = pendingAccount();
-      message.account = knownForIndex?.account || (configured.has(mapped) ? mapped : '') || (configured.has(reported) ? reported : '') || pending || (message.accountVerified === true ? reported : '');
-    }
-    message.provider = provider;
-    if (!message.account) throw new Error('Email account could not be verified');
-    if (removedAccounts().has(message.account)) { send({ ok: true, ignored: true }); return; }
-    if (!data.accounts[message.account] && Object.keys(data.accounts).length >= MAX_ACCOUNTS) throw new Error('Too many email accounts');
-    if (provider === 'gmail') rememberSlot(message.index, message.account);
-    if (message.type === 'mailbox-thread-body') {
-      const saved = mergeThreadBody(data, message, prefs);
-      if (saved) save(data);
-      send({ ok: true, saved, bodyDownloadsEnabled: prefs.downloadBodies });
-      return;
-    }
-    if (!Array.isArray(message.emails)) throw new Error('Invalid email snapshot');
-    const account = mergeSnapshot(data, message, prefs);
-    save(data);
-    send({ ok: true, bodyDownloadsEnabled: prefs.downloadBodies, allowedThreadIds: account.emails.map(row => row.threadId).filter(Boolean) });
+    withCacheLock(() => updateCache(message));
   } catch (error) { send({ ok: false, error: error.message }); }
 }
 
 let input = Buffer.alloc(0);
 let handled = false;
+setTimeout(() => { if (!handled) process.exit(1); }, FRAME_DEADLINE_MS).unref();
 process.stdin.on('data', chunk => {
   if (handled) return;
   input = Buffer.concat([input, chunk]);

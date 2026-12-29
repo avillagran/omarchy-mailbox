@@ -108,8 +108,8 @@ def test_i18n():
   keys = set(english) - {""}
   bar = (ROOT / "BarWidget.qml").read_text()
   check("interface follows Omarchy's display language", "Commons.I18n.language" in bar and "localectl" not in bar)
-  setup = (ROOT / "MailSetup.qml").read_text()
-  check("an empty first run offers the browser setup", "MailSetup { app: view.app }" in (ROOT / "MailContent.qml").read_text() and "app.installBridge(" in setup and "app.installFlagsBridge(" in setup)
+  setup = (ROOT / "MailWelcome.qml").read_text()
+  check("an empty first run offers the browser setup", "MailWelcome { app: view.app }" in (ROOT / "MailContent.qml").read_text() and "app.installBridge(" in setup and "app.installFlagsBridge(" in setup)
   check("i18n has 19 locales", len(catalog) == 19, str(sorted(catalog)))
   check("i18n has 130 message IDs", len(keys) == 130, str(len(keys)))
   check("automatic Brave setup is localized", catalog["es"]["Install in Brave"] == "Instalar en Brave")
@@ -235,8 +235,8 @@ def test_marketplace_structure():
   marketplace_manifests = [path for path in ROOT.rglob("manifest.json") if len(path.relative_to(ROOT).parts) <= 2]
   check("marketplace sees exactly one root plugin manifest", marketplace_manifests == [ROOT / "manifest.json"], str(marketplace_manifests))
   check("marketplace plugin ID is namespaced and non-reserved", manifest["id"].startswith("io.github.avillagran.") and not manifest["id"].startswith("omarchy."))
-  check("plugin version advances with the Gmail compose loop fix", manifest["version"] == "0.0.10", manifest["version"])
-  check("extension version advances with reading on request", json.loads((ROOT / "bridge-extension/source/manifest.json").read_text())["version"] == "0.1.0")
+  check("plugin version advances with the reader", manifest["version"] == "0.1.0", manifest["version"])
+  check("extension version advances with narrower Google permissions", json.loads((ROOT / "bridge-extension/source/manifest.json").read_text())["version"] == "0.1.1")
   check("README documents Gmail and HEY support", "Gmail and HEY" in readme and "https://app.hey.com/*" in readme)
   check("marketplace root README documents installation", "## Installation" in readme and "omarchy plugin add" in readme)
   check("marketplace root README documents removal", "## Removal" in readme and "omarchy plugin remove" in readme)
@@ -272,7 +272,7 @@ def test_panel_badge_propagation():
   check("Chrome guide is a window beside the browser", "FloatingWindow {" in guide and "root.close()" in source[source.index("function openBrowserExtensionSetup"):][:200])
   check("Chrome guide drags the extension folder as a file URI", "Drag.dragType: Drag.Automatic" in guide and '"text/uri-list": "file://" + encodeURI(root.extensionPath)' in guide)
   check("Chrome guide ticks steps off from Chrome state", "status.developerMode === true" in guide and "status.upToDate === true" in guide and "running: window.visible && !root.finished" in guide)
-  check("Chrome guide types only a fixed address into its own tab", guide.count("wtype") == 1 and 'if (root.isOwnTab(ToplevelManager.activeToplevel))' in guide and '"chrome://extensions", "-k", "Return"]' in guide)
+  check("Chrome guide types only a fixed address into its own tab", guide.count('"wtype"') == 2 and 'if (root.isOwnTab(ToplevelManager.activeToplevel))' in guide and '["wtype", "chrome://extensions", "-k", "Return"]' in guide and "if (!window.visible) { stop(); return }" in guide and "if (ready) { stop(); return }" in guide)
   check("Chrome guide ends with the notifications of each account", "number: 5" in guide and "root.panel.openAccountNotificationSettings(modelData)" in guide)
   check("Chrome guide opens only fixed browser pages", 'root.openChrome("extensions")' in guide and 'root.openChrome("gmail")' in guide and "Object.hasOwn(PAGES, target)" in (ROOT / "bin/mailbox-open-browser-extensions.js").read_text())
   check("Chrome guide header moves the window", "onPressed: window.startSystemMove()" in guide)
@@ -602,6 +602,10 @@ def test_keybind():
     result = run(["node", str(helper), "--uninstall"], env=env)
     check("keybind uninstaller exits cleanly", result.returncode == 0, result.stderr)
     check("keybind uninstaller removes generated file", not (hypr / "mailbox.lua").exists())
+    (hypr / "mailbox.lua").write_text("-- mine\n")
+    refused = run(["node", str(helper), "R"], env=env)
+    run(["node", str(helper), "--uninstall"], env=env)
+    check("a mailbox.lua written by the user is never replaced or deleted", refused.returncode != 0 and (hypr / "mailbox.lua").read_text() == "-- mine\n", refused.stdout + refused.stderr)
     check("keybind uninstaller removes require lines", "mailbox" not in main.read_text())
 
 
@@ -714,7 +718,7 @@ def test_browser_installer():
       EXTENSION_ID: {"path": str(ROOT / "bridge-extension/source"), "location": 8}
     }}}))
     chromium_loaded = json.loads(run(["node", str(ROOT / "bin/mailbox-bridge-status.js"), "--chromium"], env=status_env).stdout)
-    check("command-line Chromium extension reports active without a cached manifest or state field", chromium_loaded["installed"] and chromium_loaded["upToDate"] and chromium_loaded["loadedVersion"] == "0.1.0", str(chromium_loaded))
+    check("command-line Chromium extension reports active without a cached manifest or state field", chromium_loaded["installed"] and chromium_loaded["upToDate"] and chromium_loaded["loadedVersion"] == "0.1.1", str(chromium_loaded))
     (chromium_profile / "Preferences").write_text(json.dumps({"extensions": {"settings": {
       EXTENSION_ID: {"path": str(ROOT / "bridge-extension/source"), "location": 8, "state": 1}
     }}}))
@@ -1059,10 +1063,10 @@ const document = {
 const context = {
   location: { hostname: 'mail.google.com', pathname: '/mail/u/0/', href: 'https://mail.google.com/mail/u/0/#inbox/abc', hash: '#inbox/abc' },
   document, Notification: { permission: 'granted' }, URL, Set, WeakSet, JSON, Date, Promise,
-  setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, setInterval() {},
+  setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, setInterval() {}, clearInterval() {},
   window: { addEventListener() {} },
-  MutationObserver: class { constructor(cb) { observerCallback = cb; } observe() {} },
-  chrome: { runtime: { sendMessage: message => sent.push(message), onMessage: { addListener: fn => { listener = fn; } } } }
+  MutationObserver: class { constructor(cb) { observerCallback = cb; } observe() {} disconnect() { observerCallback = null; } },
+  chrome: { runtime: { id: 'own', sendMessage: message => sent.push(message), onMessage: { addListener: fn => { listener = fn; } } } }
 };
 context.globalThis = context;
 vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
@@ -1081,6 +1085,10 @@ observerCallback([{ target: thread }]); flush();
 assert.strictEqual(sent.length, before, 'an unchanged inbox is not resent on every mutation');
 listener({ type: 'mailbox-refresh' }, {}, () => {}); flush();
 assert.strictEqual(sent.length, before + 1, 'an explicit refresh still sends a capture');
+context.chrome.runtime.id = undefined;
+observerCallback([{ target: thread }]); flush();
+assert.strictEqual(observerCallback, null, 'a copy left from before an update stops watching');
+assert.strictEqual(sent.length, before + 1);
 console.log('ok');
 """
   result = run(["node", "-e", script, str(ROOT / "bridge-extension/source/content.js")])
@@ -1088,7 +1096,7 @@ console.log('ok');
 
 
 def main():
-  for command in (["python3", str(ROOT / "tests/test_feed.py")], ["python3", str(ROOT / "tests/test_accounts.py")], ["python3", str(ROOT / "tests/test_account_process.py")], ["python3", str(ROOT / "tests/test_keybind_preservation.py")], ["python3", str(ROOT / "tests/test_reading.py")], ["node", str(ROOT / "tests/background-feed.cjs")]):
+  for command in (["python3", str(ROOT / "tests/test_feed.py")], ["python3", str(ROOT / "tests/test_accounts.py")], ["python3", str(ROOT / "tests/test_account_process.py")], ["python3", str(ROOT / "tests/test_keybind_preservation.py")], ["python3", str(ROOT / "tests/test_reading.py")], ["python3", str(ROOT / "tests/test_reading_views.py")], ["node", str(ROOT / "tests/background-feed.cjs")]):
     result = run(command)
     check("background reception behavioral checks", result.returncode == 0, result.stdout + result.stderr)
   test_safe_paste_and_account_launch()

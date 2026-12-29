@@ -28,6 +28,9 @@ with tempfile.TemporaryDirectory() as directory:
         main.write_text(original)
         result=call('--uninstall')
         check('edited or partial configuration fails without removing module',result.returncode!=0 and main.read_text()==original and module.read_text()=='KEEP MODULE')
+    main.write_bytes(b'keep=1\n');result=call('Q')
+    check('a module the user wrote is not replaced',result.returncode!=0 and module.read_text()=='KEEP MODULE' and main.read_bytes()==b'keep=1\n')
+    module.unlink()
     for original in (b'keep=1', b'', b'keep=1\n\n'):
         main.write_bytes(original)
         result=call('Q');assert result.returncode==0,result.stderr

@@ -151,7 +151,7 @@ PanelKeyCatcher {
     anchors { top: top.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
     active: view.setupShown && view.app.bridgeStatusKnown || view.setupShown && view.app.bridgeInstallState.length > 0
     visible: active
-    sourceComponent: MailSetup { app: view.app }
+    sourceComponent: MailWelcome { app: view.app }
   }
 
   Loader {

@@ -36,7 +36,6 @@ Panel {
     target: Commons.Color
     function onShellValuesChanged() { panelThemeColors.reload() }
   }
-  property string binPath: Qt.resolvedUrl("bin/mailbox.js").toString().replace("file://", "")
   property string settingsBin: Qt.resolvedUrl("bin/mailbox-settings.js").toString().replace("file://", "")
   property string bridgeRegisterBin: Qt.resolvedUrl("bin/mailbox-bridge-register.js").toString().replace("file://", "")
   property string bridgeExtensionPath: Qt.resolvedUrl("bridge-extension/source").toString().replace("file://", "")
@@ -336,16 +335,6 @@ Panel {
   Timer { interval: 60000; repeat: true; running: root.opened; triggeredOnStart: true; onTriggered: root.nowMs = Date.now() }
 
   Process {
-    id: fetchProc
-    command: ["node", root.binPath]
-    running: false
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.parseResult(text)
-    }
-  }
-
-  Process {
     id: bridgeInstallProc
     command: ["node", root.bridgeRegisterBin]
     running: false
@@ -574,23 +563,6 @@ Panel {
     running: false
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: function() { root.shortcutState = root.tf("shortcutSaved", [root.shortcutKey]) } }
     stderr: StdioCollector { waitForEnd: true; onStreamFinished: function() { if (text.trim().length) root.shortcutState = root.tf("shortcutFailed", [text.trim()]) } }
-  }
-
-  function parseResult(text) {
-    try {
-      var data = JSON.parse(text)
-      root.emails = data.emails || []
-      root.accounts = data.accounts || root.accounts
-      root.sourceInfo = data.source || root.sourceInfo
-      root.totalUnread = data.total || 0
-      root.fetchStatus = data.status || "ok"
-      root.fetchMessage = data.message || ""
-    } catch (e) {
-      root.emails = []
-      root.totalUnread = 0
-      root.fetchStatus = "unavailable"
-      root.fetchMessage = root.t("invalidResponse")
-    }
   }
 
   function refresh(forceExtensionCapture) {
@@ -896,14 +868,14 @@ Panel {
           spacing: Style.space(5)
           opacity: root.syncing ? 1 : 0
           visible: opacity > 0
-          Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+          Behavior on opacity { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
           Text {
             textFormat: Text.PlainText
             text: "󰑐"
             color: Commons.Color.accent
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
-            RotationAnimator on rotation { running: root.syncing; from: 0; to: 360; duration: 850; loops: Animation.Infinite }
+            RotationAnimator on rotation { running: root.syncing && Style.duration(850) > 0; from: 0; to: 360; duration: 850; loops: Animation.Infinite }
           }
           Text {
             textFormat: Text.PlainText
@@ -1365,6 +1337,8 @@ Panel {
     Item {
       id: windowFrame
       anchors.fill: parent
+      LayoutMirroring.enabled: Commons.I18n.rightToLeft
+      LayoutMirroring.childrenInherit: true
       Loader {
         id: windowContent
         anchors.fill: parent

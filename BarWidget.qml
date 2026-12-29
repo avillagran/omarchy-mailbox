@@ -98,12 +98,15 @@ BarWidget {
   }
   function summon(method) {
     if (!root.windowed) { root.broadcast(method); return }
+    root.windowOwner()[method]()
+  }
+  function windowOwner() {
     var items = root.copies()
     var focused = Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : ""
-    var target = items.find(function(item) { return item.opened })
+    return items.find(function(item) { return item.opened })
       || items.find(function(item) { return focused.length > 0 && item.screenName === focused }) || items[0]
-    target[method]()
   }
+  function showSettings() { root.panelData(true); if (panelLoader.item) panelLoader.item.showSettings() }
   // The chosen view is one setting, so the other copies take it right away.
   function shareView(mode) { root.copies().forEach(function(item) { if (item !== root) item.adoptView(mode) }) }
   function adoptView(mode) { if (panelLoader.item) panelLoader.item.adoptView(mode) }
@@ -248,8 +251,7 @@ BarWidget {
         root.panelData(false)
         root.togglePanel()
       } else if (buttonPressed === Qt.RightButton) {
-        root.panelData(true)
-        panelLoader.item.showSettings()
+        if (root.windowed) root.windowOwner().showSettings(); else root.showSettings()
       }
     }
   }

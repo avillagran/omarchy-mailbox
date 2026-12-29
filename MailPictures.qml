@@ -15,13 +15,19 @@ Column {
   readonly property var own: images.filter(function(image) { return image.kind !== "remote" })
   readonly property var remote: images.filter(function(image) { return image.kind === "remote" })
   readonly property var files: message.files || []
-  property bool remoteShown: false
+  // Said for one message only: this gallery is reused for the next one read.
+  readonly property string messageKey: app.emailKey(mail) + "\u0001" + message.at
+  property string remoteShownFor: ""
+  readonly property bool remoteShown: remoteShownFor === messageKey
   readonly property var shown: remoteShown ? own.concat(remote) : own
   spacing: Style.space(8)
   visible: images.length + files.length > 0
 
-  onShownChanged: load()
-  Component.onCompleted: load()
+  // Later, once the message and its pictures have both changed.
+  onShownChanged: Qt.callLater(load)
+  onMessageKeyChanged: Qt.callLater(load)
+  Component.onCompleted: Qt.callLater(load)
+  Connections { target: gallery.app; function onReadingChanged() { Qt.callLater(gallery.load) } }
   function load() { if (shown.length) app.fetcher.wantPictures(mail, shown.map(function(image) { return { message: image.message, image: image.image } }), "thumb") }
 
   Flow {
@@ -75,7 +81,7 @@ Column {
     text: gallery.app.tf("Show images (%1)", [gallery.remote.length])
     bordered: true
     fontSize: Style.font.bodySmall
-    onClicked: gallery.remoteShown = true
+    onClicked: gallery.remoteShownFor = gallery.messageKey
   }
   Flow {
     width: parent.width

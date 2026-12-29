@@ -12,6 +12,7 @@ const path = require('path');
 const { readJson, LIMITS } = require(path.join(__dirname, 'mailbox-bounded-read.js'));
 const { receptionStatus } = require(path.join(__dirname, 'mailbox-reception.js'));
 const { removedAccounts } = require('./mailbox-accounts.js');
+const { accountMessages } = require('./mailbox-threads.js');
 
 const SETTINGS_FILE = path.join(os.homedir(), '.config', 'omarchy', 'mailbox.json');
 function configuredMessageLimit() {
@@ -136,6 +137,9 @@ function overlayDesktopNotifications(result) {
     return { ...result, total: Number(result.total || 0) + events.length, emails: notificationEmails.concat(result.emails || []), desktopNotifications: events.length, message: [result.message || '', `${events.length} new desktop email notification${events.length === 1 ? '' : 's'} pending Inbox reconciliation.`].filter(Boolean).join(' ') };
   } catch (_) { return result; }
 }
+// The bar rereads the list all the time, so a message's text stays out of it.
+// The reader asks for one text when it is opened; "bodyAt" says there is one.
+function listed({ body, ...email }) { return body ? { ...email, bodyAt: Number(body.capturedAt || 1) } : email; }
 function readBridge() {
   try {
     const payload = readJson(BRIDGE_FILE, LIMITS.cache);
@@ -150,8 +154,9 @@ function readBridge() {
       const notificationPermission = ['granted', 'denied', 'default', 'unsupported'].includes(item.notificationPermission) ? item.notificationPermission : 'unknown';
       return { email: item.account, label: String(item.label || item.account), provider: item.provider === 'hey' ? 'hey' : 'gmail', inboxUrl: /^https:\/\/(?:mail\.google\.com|app\.hey\.com)\//.test(String(item.inboxUrl || '')) ? String(item.inboxUrl) : '', unread: Number(item.unread || 0), initials: String(preference.initials || (item.provider === 'hey' ? 'HEY' : defaultInitials(item.account))).slice(0, 3), color: ['accent', 'urgent', 'foreground', 'muted', 'red', 'yellow', 'orange', 'green', 'cyan', 'blue', 'magenta', 'brown'].includes(preference.color) ? preference.color : 'accent', index: String(item.index || (item.provider === 'hey' ? '' : '0')), bridge: true, connectionState: isLive ? 'live' : 'closed', lastCapturedAt: Number(item.capturedAt || 0), notificationPermission, ...receptionStatus(item) };
     });
-    const emails = stored.flatMap(item => (Array.isArray(item.emails) ? item.emails : (Array.isArray(item.messages) ? item.messages : [])).slice(0, MAX_MESSAGES).map(email => {
+    const emails = stored.flatMap(item => accountMessages(item).slice(0, MAX_MESSAGES).map(stored => {
       const preference = prefs[item.account] || {};
+      const email = listed(stored);
       return { ...email, dateSort: Number(email.dateTimestamp || 0) || parseEmailDate(email.date, item.capturedAt), account: item.account, provider: item.provider === 'hey' ? 'hey' : 'gmail', initials: String(preference.initials || (item.provider === 'hey' ? 'HEY' : defaultInitials(item.account))).slice(0, 3), color: ['accent', 'urgent', 'foreground', 'muted', 'red', 'yellow', 'orange', 'green', 'cyan', 'blue', 'magenta', 'brown'].includes(preference.color) ? preference.color : 'accent' };
     })).sort((a, b) => Number(b.dateSort || 0) - Number(a.dateSort || 0));
     return overlayDesktopNotifications({ accounts, total: accounts.reduce((sum, account) => sum + account.unread, 0), emails, status: live ? 'ok' : 'cached', source: { browser: 'Local browser bridge', profile: live ? 'Active email tabs' : 'Saved local cache', known: [] }, cacheState: live ? 'fresh' : 'cached', message: '' });
@@ -211,4 +216,4 @@ async function main() {
   }
   return overlayDesktopNotifications(empty('login-required', 'Mailbox Local Bridge has no data yet. Set up the browser extension in Mailbox preferences, then open Gmail or the HEY Imbox.'));
 }
-main().then(result => console.log(JSON.stringify(applyLocalRead(result))));
+main().then(result => console.log(JSON.stringify(applyLocalRead({ ...result, emails: (result.emails || []).map(listed) }))));

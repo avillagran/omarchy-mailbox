@@ -90,6 +90,9 @@ Rectangle {
       height: shape.height * fit * viewer.zoom
       visible: !!viewer.picture
       source: viewer.picture ? "file://" + viewer.picture.path : ""
+      sourceSize: Qt.size(2560, 2560)
+      fillMode: Image.PreserveAspectFit
+      cache: false
       asynchronous: true
       smooth: true
       mipmap: true

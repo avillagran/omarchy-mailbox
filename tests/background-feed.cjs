@@ -4,9 +4,10 @@ const vm = require('node:vm');
 const { TextEncoder, TextDecoder } = require('node:util');
 const reports = [];
 let scenario = 'ok', opened = 0, calls = 0;
+let receive = null;
 const event = () => ({ addListener() {} });
 const chrome = {
-  runtime: { onMessage: event(), onStartup: event(), onInstalled: event(), getManifest: () => ({ version: 'test' }),
+  runtime: { id: 'own', getURL: file => 'chrome-extension://own/' + file, onMessage: { addListener(fn) { receive = fn; } }, onStartup: event(), onInstalled: event(), getManifest: () => ({ version: 'test' }),
     sendNativeMessage(host, message, callback) {
       if (message.type === 'mailbox-feed-targets') callback({ targets: [{ account: 'reader@example.test', index: '0' }] });
       else { reports.push(message); callback({ ok: true }); }
@@ -28,7 +29,7 @@ async function fetch(url, options) {
     async cancel() {}
   }) } };
 }
-const context = vm.createContext({ chrome, fetch, AbortController, TextDecoder, Uint8Array, URLSearchParams,
+const context = vm.createContext({ chrome, fetch, AbortController, TextDecoder, Uint8Array, URL, URLSearchParams, DataView,
   setTimeout: (fn, delay) => setTimeout(fn, delay === 7000 ? 30 : delay), clearTimeout });
 vm.runInContext(fs.readFileSync('bridge-extension/source/background.js', 'utf8'), context);
 (async () => {
@@ -50,6 +51,31 @@ vm.runInContext(fs.readFileSync('bridge-extension/source/background.js', 'utf8')
   assert.equal(address({ ...attached, th: '../../x' }), '');
   assert.equal(address({ ...attached, attid: '0.1&act=tr' }), '');
   assert.equal(address({ kind: 'remote', url: 'https://ci3.googleusercontent.com/meips/abc=s0-d' }), 'https://ci3.googleusercontent.com/meips/abc=s0-d');
-  for (const url of ['https://tracker.example.test/p.gif', 'http://ci3.googleusercontent.com/meips/a', 'https://ci3.googleusercontent.com.example.test/meips/a', 'https://mail.google.com/mail/u/0/?act=tr']) assert.equal(address({ kind: 'remote', url }), '');
+  for (const url of ['https://tracker.example.test/p.gif', 'http://ci3.googleusercontent.com/meips/a', 'https://ci3.googleusercontent.com.example.test/meips/a', 'https://mail.google.com/mail/u/0/?act=tr', 'https://ci3.googleusercontent.com/meips/../../elsewhere', 'https://ci3.googleusercontent.com/meips/%2e%2e/elsewhere', 'https://ci3.googleusercontent.com:8443/meips/a']) assert.equal(address({ kind: 'remote', url }), '');
+  // Declared sizes, read without decoding anything.
+  const size = bytes => { context.bytes = Uint8Array.from([...bytes, ...Array(40).fill(0)]); const found = vm.runInContext('declaredSize(bytes)', context); return found && [...found]; };
+  const text = value => [...value].map(letter => letter.charCodeAt(0));
+  assert.deepEqual(size([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, ...text('IHDR'), 0, 0, 0x75, 0x30, 0, 0, 0x75, 0x30]), [30000, 30000]);
+  assert.deepEqual(size([...text('GIF89a'), 0x40, 0x01, 0xf0, 0x00]), [320, 240]);
+  assert.deepEqual(size([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc2, 0, 17, 8, 0x01, 0xe0, 0x02, 0x80]), [640, 480]);
+  assert.deepEqual(size([...text('RIFF'), 0, 0, 0, 0, ...text('WEBPVP8X'), 10, 0, 0, 0, 0, 0, 0, 0, 0x7f, 0x02, 0, 0xdf, 0x01, 0]), [640, 480]);
+  assert.equal(size(text('<svg xmlns="http://www.w3.org/2000/svg">')), null);
+  // Only the top frame of a mail page may report mail, and only as mail.
+  const count = () => reports.length;
+  const page = { id: 'own', frameId: 0, url: 'https://mail.google.com/mail/u/0/' };
+  const sent = { type: 'mailbox-thread-body', data: { type: 'mailbox-reply-request', id: 'x' } };
+  const start = count();
+  receive(sent, { ...page, id: 'other' });
+  receive(sent, { ...page, frameId: 3 });
+  receive(sent, { ...page, url: 'https://evil.example.test/' });
+  assert.equal(count(), start);
+  receive(sent, page);
+  assert.equal(count(), start + 1);
+  assert.equal(reports.at(-1).type, 'mailbox-thread-body');
+  // An attachment may be redirected; a page or a linked picture may not.
+  const redirects = vm.runInContext('[PAGE, LINKED, ATTACHMENT].map(rule => [rule.redirect, rule.credentials].join())', context);
+  assert.deepEqual([...redirects], ['manual,include', 'manual,omit', 'follow,include']);
+  assert.equal(vm.runInContext("ATTACHMENT.host.test('storage.googleusercontent.com') || PAGE.host.test('accounts.google.com')", context), false);
+  console.log('PASS picture sizes are read before decoding, senders are checked and redirects are limited');
   console.log('PASS fetch credentials, redirect refusal, streaming cap, timeout, offline errors, overlap prevention, zero opened tabs and allowlisted picture addresses');
 })().catch(error => { console.error(error); process.exitCode = 1; });

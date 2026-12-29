@@ -9,17 +9,24 @@ when the browser closes the connection.
 import json
 import os
 import select
+import signal
 import stat
 import struct
 import sys
 
 
 def main():
-    folder = os.path.join(os.path.expanduser('~'), '.cache', 'omarchy', 'mailbox', 'wake')
-    os.makedirs(folder, mode=0o700, exist_ok=True)
-    info = os.lstat(folder)
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
-        raise SystemExit('Unsafe wake directory')
+    os.umask(0o077)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    cache = os.path.join(os.path.expanduser('~'), '.cache', 'omarchy', 'mailbox')
+    folder = os.path.join(cache, 'wake')
+    os.makedirs(folder, exist_ok=True)
+    for place in (cache, folder):
+        info = os.lstat(place)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+            raise SystemExit('Unsafe wake directory')
+        if info.st_mode & 0o077:
+            os.chmod(place, 0o700)
     path = os.path.join(folder, str(os.getpid()))
     try:
         if stat.S_ISFIFO(os.lstat(path).st_mode):

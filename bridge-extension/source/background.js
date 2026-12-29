@@ -80,45 +80,105 @@ function watchPanel() {
 
 const PAGE_LIMIT = 2 * 1024 * 1024;
 const IMAGE_LIMIT = 25 * 1024 * 1024;
+const PICTURE_PIXELS = 64e6;
+const PICTURE_BYTES = 8 * 1024 * 1024;
 const answered = new Set();
-async function fetchBounded(url, limit, credentials) {
+// What each request may reach. Only an attachment is expected to redirect, to
+// the server Google keeps them on; anywhere else a redirect is refused.
+const PAGE = { limit: PAGE_LIMIT, credentials: 'include', redirect: 'manual', host: /^mail\.google\.com$/ };
+const ATTACHMENT = { limit: IMAGE_LIMIT, credentials: 'include', redirect: 'follow', host: /^(?:mail\.google|mail-attachment\.googleusercontent)\.com$/ };
+const LINKED = { limit: IMAGE_LIMIT, credentials: 'omit', redirect: 'manual', host: /^(?:ci|lh)[3-6]\.googleusercontent\.com$/ };
+async function fetchBounded(url, { limit, credentials, redirect, host }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(url, { credentials, cache: 'no-store', signal: controller.signal });
+    const response = await fetch(url, { credentials, redirect, cache: 'no-store', signal: controller.signal });
+    if (response.type === 'opaqueredirect') return { state: 'signed-out' };
     const { protocol, hostname } = new URL(response.url);
-    if (protocol !== 'https:' || (hostname !== 'mail.google.com' && !hostname.endsWith('.googleusercontent.com'))) return { state: 'signed-out' };
+    if (protocol !== 'https:' || !host.test(hostname)) return { state: 'signed-out' };
     if (!response.ok || !response.body) return { state: [401, 403].includes(response.status) ? 'signed-out' : 'unavailable' };
+    if (Number(response.headers.get('content-length') || 0) > limit) return { state: 'too-large' };
     const reader = response.body.getReader(), chunks = [];
     let size = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > limit) { reader.cancel().catch(() => {}); return { state: 'too-large' }; }
+      if (size > limit) return { state: 'too-large' };
       chunks.push(value);
     }
     return { state: 'ok', blob: new Blob(chunks) };
   } catch (_) { return { state: controller.signal.aborted ? 'timeout' : 'network-error' }; }
-  finally { clearTimeout(timer); }
+  finally { clearTimeout(timer); controller.abort(); }
 }
 // Gmail's print page: one conversation, no script run, never marked as read.
 async function fetchConversation(target) {
-  const page = await fetchBounded(`https://mail.google.com/mail/u/${target.index}/?ui=2&view=pt&search=all&permthid=thread-f:${target.thread}`, PAGE_LIMIT, 'include');
+  const page = await fetchBounded(`https://mail.google.com/mail/u/${target.index}/?ui=2&view=pt&search=all&permthid=thread-f:${target.thread}`, PAGE);
   return page.state === 'ok' ? { state: 'ok', html: await page.blob.text() } : { state: page.state };
 }
 function imageUrl(target, item) {
-  if (item.kind === 'remote') return /^https:\/\/(?:ci|lh)\d\.googleusercontent\.com\/(?:meips|proxy|mail-sig)\//.test(item.url) ? item.url : '';
+  if (item.kind === 'remote') {
+    let url;
+    try { url = new URL(item.url); } catch (_) { return ''; }
+    // Read back after parsing, so "../" cannot leave these folders.
+    return url.protocol === 'https:' && !url.port && !url.username && LINKED.host.test(url.hostname) && /^\/(?:meips|proxy|mail-sig)\//.test(url.pathname) ? url.href : '';
+  }
   if (!/^[0-9a-f]{12,20}$/.test(item.th) || !/^[0-9]+(?:\.[0-9]+){0,6}$/.test(item.attid)) return '';
   const query = new URLSearchParams({ ui: '2', view: 'att', th: item.th, attid: item.attid, disp: target.size === 'full' ? 'inline' : 'thd', realattid: item.realattid || '', safe: '1', zw: '' });
   return `https://mail.google.com/mail/u/${target.index}/?${query}`;
 }
+// The size a picture declares, read before anything decodes it: a small file
+// can claim to be enormous. Null for a format Mailbox does not show.
+function declaredSize(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const name = (at, length) => String.fromCharCode(...bytes.subarray(at, at + length));
+  if (bytes.length < 32) return null;
+  if (view.getUint32(0) === 0x89504e47) return [view.getUint32(16), view.getUint32(20)];
+  if (name(0, 4) === 'GIF8') return [view.getUint16(6, true), view.getUint16(8, true)];
+  if (name(0, 2) === 'BM') return [Math.abs(view.getInt32(18, true)), Math.abs(view.getInt32(22, true))];
+  if (name(0, 4) === 'RIFF' && name(8, 4) === 'WEBP') {
+    const kind = name(12, 4), three = at => view.getUint16(at, true) + (bytes[at + 2] << 16);
+    if (kind === 'VP8X') return [1 + three(24), 1 + three(27)];
+    if (kind === 'VP8L') { const bits = view.getUint32(21, true); return [1 + (bits & 0x3fff), 1 + ((bits >>> 14) & 0x3fff)]; }
+    return kind === 'VP8 ' ? [view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff] : null;
+  }
+  if (name(4, 8) === 'ftypavif') {
+    // Every image inside the file declares its own size; the largest counts.
+    let size = null;
+    for (let at = 12; at + 16 < Math.min(bytes.length, 65536); at++) {
+      if (name(at, 4) !== 'ispe') continue;
+      const found = [view.getUint32(at + 8), view.getUint32(at + 12)];
+      if (!size || found[0] * found[1] > size[0] * size[1]) size = found;
+    }
+    return size;
+  }
+  if (view.getUint16(0) !== 0xffd8) return null;
+  for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff;) {
+    const marker = bytes[at + 1];
+    if (marker === 0xff) { at++; continue; }
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [view.getUint16(at + 7), view.getUint16(at + 5)];
+    if (marker === 0xda) return null;
+    at += 2 + view.getUint16(at + 2);
+  }
+  return null;
+}
+// At most this many at a time, however many messages and pictures were asked.
+function limiter(room) {
+  const waiting = [];
+  return async work => {
+    if (room > 0) room--; else await new Promise(resolve => waiting.push(resolve));
+    try { return await work(); } finally { const next = waiting.shift(); if (next) next(); else room++; }
+  };
+}
+const downloading = limiter(4), decoding = limiter(1);
 // Decoding happens here, inside the browser's sandbox. Only a fresh copy with a
 // bounded size leaves it, never the bytes a sender chose.
 async function safePicture(blob, side) {
+  const [width, height] = declaredSize(new Uint8Array(await blob.arrayBuffer())) || [0, 0];
+  if (!width || !height || width * height > PICTURE_PIXELS) throw new Error('Unsupported picture');
   const bitmap = await createImageBitmap(blob);
   try {
-    if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > 100e6) throw new Error('Unsupported size');
+    if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > PICTURE_PIXELS) throw new Error('Unsupported size');
     const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
     const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
     const context = canvas.getContext('2d');
@@ -129,7 +189,9 @@ async function safePicture(blob, side) {
     context.globalCompositeOperation = 'destination-over';
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, canvas.width, canvas.height);
-    return await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+    const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+    if (jpeg.size > PICTURE_BYTES) throw new Error('Picture too large');
+    return jpeg;
   } finally { bitmap.close(); }
 }
 async function base64(blob) {
@@ -141,9 +203,9 @@ async function base64(blob) {
 async function fetchPicture(target, item) {
   const url = imageUrl(target, item);
   if (!url) return false;
-  const original = await fetchBounded(url, IMAGE_LIMIT, item.kind === 'remote' ? 'omit' : 'include');
+  const original = await fetchBounded(url, item.kind === 'remote' ? LINKED : ATTACHMENT);
   if (original.state !== 'ok') return false;
-  const picture = await safePicture(original.blob, target.size === 'full' ? 2560 : 480);
+  const picture = await decoding(() => safePicture(original.blob, target.size === 'full' ? 2560 : 480));
   const saved = await nativeRequest({ type: 'mailbox-fetch-image', id: target.id, key: item.key, data: await base64(picture) });
   return saved?.ok === true;
 }
@@ -158,11 +220,8 @@ async function answerPanel() {
       await nativeRequest({ type: 'mailbox-fetch-result', id: target.id, ...await fetchConversation(target) });
       return;
     }
-    const queue = target.items.slice(0, 24);
-    let done = 0;
-    const work = async () => { while (queue.length) if (await fetchPicture(target, queue.shift()).catch(() => false)) done++; };
-    await Promise.all([work(), work(), work(), work()]);
-    await nativeRequest({ type: 'mailbox-fetch-result', id: target.id, state: done ? 'ok' : 'failed' });
+    const saved = await Promise.all(target.items.slice(0, 24).map(item => downloading(() => fetchPicture(target, item)).catch(() => false)));
+    await nativeRequest({ type: 'mailbox-fetch-result', id: target.id, state: saved.includes(true) ? 'ok' : 'failed' });
   }));
 }
 
@@ -217,9 +276,16 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message?.type === "mailbox-force-capture") { requestSnapshots(); pollInboxFeeds(); return; }
+  if (sender.id !== chrome.runtime.id) return;
+  if (message?.type === "mailbox-force-capture") {
+    if (String(sender.url || "").startsWith(chrome.runtime.getURL("refresh.html"))) { requestSnapshots(); pollInboxFeeds(); }
+    return;
+  }
+  // Mail comes only from the top frame of a Gmail or HEY page, and it cannot
+  // turn itself into another kind of message.
+  if (sender.frameId !== 0 || !isSupportedUrl(sender.url)) return;
   if (!message?.data || (message.type !== "mailbox-snapshot" && message.type !== "mailbox-thread-body")) return;
-  sendNative({ type: message.type, ...message.data }, response => {
+  sendNative({ ...message.data, type: message.type }, response => {
     if (message.type !== "mailbox-snapshot" || !sender.tab?.id || !response?.ok) return;
     chrome.tabs.sendMessage(sender.tab.id, {
       type: "mailbox-body-policy",
@@ -228,3 +294,5 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     }, () => void chrome.runtime.lastError);
   });
 });
+// Also after the browser put this worker to sleep and woke it again.
+watchPanel();

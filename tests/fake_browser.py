@@ -6,6 +6,7 @@ import os
 import struct
 import subprocess
 import threading
+import time
 import zlib
 from pathlib import Path
 
@@ -38,9 +39,9 @@ def attachments(th, names):
 
 
 class FakeBrowser:
-  def __init__(self, home, html, picture=lambda item, size: png(64, 48)):
+  def __init__(self, home, html, picture=lambda item, size: png(64, 48), delay=0):
     self.env = {**os.environ, "HOME": str(home)}
-    self.html, self.picture, self.asked = html, picture, []
+    self.html, self.picture, self.asked, self.delay = html, picture, [], delay
     self.port = subprocess.Popen(["node", str(HOST)], env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     self.port.stdin.write(frame({"type": "mailbox-watch"}))
     self.port.stdin.flush()
@@ -61,6 +62,7 @@ class FakeBrowser:
   def answer(self):
     for target in self.ask({"type": "mailbox-fetch-next"}).get("targets", []):
       self.asked.append(target)
+      time.sleep(self.delay)
       if target["kind"] == "thread":
         self.ask({"type": "mailbox-fetch-result", "id": target["id"], "state": "ok", "html": self.html(target)})
         continue

@@ -23,8 +23,8 @@ Item {
   property bool developerMode: false
   property bool loaded: false
   property bool connected: false
-  readonly property bool finished: root.loaded && root.connected
-  readonly property int currentStep: !root.chromeOpened && !root.loaded ? 1 : !root.developerMode && !root.loaded ? 2 : !root.loaded ? 3 : !root.connected ? 4 : 5
+  readonly property bool finished: root.loaded && root.accounts.length > 0
+  readonly property int currentStep: !root.chromeOpened && !root.loaded ? 1 : !root.developerMode && !root.loaded ? 2 : !root.loaded ? 3 : !root.accounts.length ? 4 : 5
 
   function t(key) { return root.panel ? root.panel.t(key) : key }
   function show() {
@@ -34,23 +34,28 @@ Item {
   }
   function openChrome(page) {
     Quickshell.execDetached(["node", root.openBin, "--chrome", page])
-    if (page === "extensions") { root.chromeOpened = true; ownTab.tries = 0; ownTab.restart() }
+    if (page === "extensions") { root.chromeOpened = true; ownTab.tries = 0; ownTab.ready = false; ownTab.restart() }
   }
   // Chrome refuses to open its Extensions page for another program, so the
   // helper opens a local page and copies the address. Once that very tab is in
   // front, type the address there; otherwise the page says which keys to press.
-  function isOwnTab(toplevel) { return !!toplevel && /^google-chrome/i.test(toplevel.appId || "") && String(toplevel.title || "").startsWith("Mailbox → chrome://extensions") }
+  function isOwnTab(toplevel) { return !!toplevel && /^google-chrome/i.test(toplevel.appId || "") && /^Mailbox → chrome:\/\/extensions(?: [-–—] Google Chrome)?$/.test(toplevel.title || "") }
   Timer {
     id: ownTab
     property int tries: 0
+    property bool ready: false
     interval: 150
     repeat: true
     onTriggered: {
+      if (!window.visible) { stop(); return }
       if (root.isOwnTab(ToplevelManager.activeToplevel)) {
-        stop()
-        Quickshell.execDetached(["wtype", "-M", "ctrl", "l", "-m", "ctrl", "-s", "80", "chrome://extensions", "-k", "Return"])
+        // First the address bar, then the address, looking again in between.
+        if (ready) stop()
+        Quickshell.execDetached(ready ? ["wtype", "chrome://extensions", "-k", "Return"] : ["wtype", "-M", "ctrl", "l", "-m", "ctrl"])
+        ready = true
         return
       }
+      if (ready) { stop(); return }
       tries++
       if (tries > 40) { stop(); return }
       var own = ToplevelManager.toplevels.values.find(root.isOwnTab)
@@ -93,7 +98,7 @@ Item {
     border.width: 1
     border.color: card.current ? Commons.Color.accent : Qt.rgba(Commons.Color.muted.r, Commons.Color.muted.g, Commons.Color.muted.b, 0.4)
     opacity: card.done || card.current ? 1 : 0.6
-    Behavior on color { ColorAnimation { duration: 160 } }
+    Behavior on color { ColorAnimation { duration: Style.duration(160) } }
 
     Row {
       anchors.fill: parent
@@ -151,7 +156,7 @@ Item {
           height: headerTitle.implicitHeight + Style.space(12)
           radius: Style.cornerRadius
           color: headerArea.containsMouse || headerArea.pressed ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.10) : "transparent"
-          Behavior on color { ColorAnimation { duration: 120 } }
+          Behavior on color { ColorAnimation { duration: Style.duration(120) } }
           Text { textFormat: Text.PlainText; id: headerTitle; anchors.left: parent.left; anchors.right: headerGrip.left; anchors.verticalCenter: parent.verticalCenter; text: "󰊯  " + root.t("Connect Google Chrome"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.heading; font.bold: true; elide: Text.ElideRight }
           Text { textFormat: Text.PlainText; id: headerGrip; anchors.right: parent.right; anchors.rightMargin: Style.space(4); anchors.verticalCenter: parent.verticalCenter; text: "󰇙󰇙"; color: Commons.Color.muted; opacity: headerArea.containsMouse ? 1 : 0.5; font.family: Style.font.family; font.pixelSize: Style.font.body }
           MouseArea {
@@ -216,7 +221,7 @@ Item {
           number: 4
           title: root.t("Reload Gmail and HEY")
           detail: root.t("Open each Gmail account or the HEY Imbox so Mailbox can find it.")
-          done: root.connected
+          done: root.accounts.length > 0
           Button { text: "Gmail"; iconText: "󰊫"; bordered: true; onClicked: root.openChrome("gmail") }
           Button { text: "HEY"; iconText: "󰇮"; bordered: true; onClicked: root.openChrome("hey") }
         }

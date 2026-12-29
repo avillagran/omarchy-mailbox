@@ -21,7 +21,8 @@ SILENT = {'script', 'style', 'title', 'noscript', 'template', 'svg', 'math', 'ob
 HIDDEN = re.compile(r'display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?:px|pt|em)?\s*(?:;|!|$)', re.I)
 INVISIBLE = re.compile('[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]')
 ADDRESS = re.compile(r'<?\s*([A-Z0-9._%+\'-]+@[A-Z0-9.-]+\.[A-Z]{2,})\s*>?', re.I)
-REMOTE = re.compile(r'https://(?:ci|lh)\d\.googleusercontent\.com/(?:meips|proxy|mail-sig)/[A-Za-z0-9_=.,~%&?/+-]{16,4000}\Z')
+# Google's own copies only, and no path that climbs out of them.
+REMOTE = re.compile(r'https://(?:ci|lh)[3-6]\.googleusercontent\.com/(?:meips|proxy|mail-sig)/(?!.*\.\.)(?!.*%2e)[A-Za-z0-9_=.,~%&?/+-]{16,4000}\Z', re.I)
 
 
 def flat(text):
@@ -66,7 +67,9 @@ class Letter:
 class Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.stack, self.silent, self.pre = [], 0, 0
+        self.stack, self.open, self.silent, self.pre = [], {}, 0, 0
+        # Depth of the element that holds what the sender wrote; 0 outside it.
+        self.letter = 0
         self.tables, self.message, self.level, self.zone = 0, None, 0, ''
         self.intro, self.messages, self.files_level = '', [], 0
         self.file = None
@@ -78,12 +81,13 @@ class Page(HTMLParser):
         if tag not in VOID:
             quiet = tag in SILENT or bool(self.message and self.zone == 'body' and HIDDEN.search(attrs.get('style', '')))
             self.stack.append((tag, quiet, tag == 'pre'))
+            self.open[tag] = self.open.get(tag, 0) + 1
             self.silent += quiet
             self.pre += tag == 'pre'
         if tag == 'table':
             self.tables += 1
             if self.message is None and 'message' in names and len(self.messages) < MAX_MESSAGES:
-                self.message = dict(sender='', date='', to='', letter=Letter(), images=[], files=[], links={})
+                self.message = dict(sender='', date='', to='', letter=Letter(), images=[], files=[])
                 self.level, self.zone = self.tables, 'sender'
                 return
         if self.message is None or self.silent:
@@ -98,7 +102,10 @@ class Page(HTMLParser):
         if tag == 'table' and self.tables == self.level + 1:
             self.zone = 'body'
             return
-        if tag == 'table' and 'att' in names and not self.files_level:
+        if tag == 'div' and self.zone == 'body' and not self.letter:
+            self.letter = len(self.stack)
+        # Gmail lists the attachments after the letter, never inside it.
+        if tag == 'table' and 'att' in names and not self.files_level and not self.letter:
             self.files_level, self.zone = self.tables, 'files'
         if self.zone == 'files':
             self.attachment(tag, attrs)
@@ -123,12 +130,15 @@ class Page(HTMLParser):
 
     def handle_endtag(self, tag):
         # Gmail leaves table rows and cells open, so close up to the match.
-        if tag in VOID or not any(item[0] == tag for item in self.stack):
+        if tag in VOID or not self.open.get(tag):
             return
         while self.stack:
             name, quiet, pre = self.stack.pop()
             self.silent -= quiet
             self.pre -= pre
+            self.open[name] -= 1
+            if len(self.stack) < self.letter:
+                self.letter = 0
             if name == tag:
                 break
         if tag == 'table':
@@ -145,7 +155,7 @@ class Page(HTMLParser):
             return
         if self.message is None:
             if not self.messages and len(self.intro) < 8192:
-                self.intro += data
+                self.intro += data[:8192 - len(self.intro)]
         elif self.zone in ('sender', 'date', 'to'):
             self.message[self.zone] = (self.message[self.zone] + data)[:2048]
         elif self.zone == 'body':
@@ -191,6 +201,8 @@ class Page(HTMLParser):
         width, height = side('width'), side('height')
         if (width and width < 24) or (height and height < 24):
             return  # spacers and tracking pixels
+        if HIDDEN.search(attrs.get('style', '')):
+            return
         source, name = attrs.get('src', ''), flat(attrs.get('alt', ''))[:256]
         ref = self.reference(source)
         if ref:

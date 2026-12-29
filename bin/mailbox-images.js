@@ -46,7 +46,9 @@ function find(key) {
       const stat = fs.fstatSync(fd);
       if (!stat.isFile() || stat.uid !== process.getuid() || stat.size > MAX_IMAGE_BYTES) continue;
       const data = Buffer.alloc(stat.size);
-      fs.readSync(fd, data, 0, stat.size, 0);
+      let got = 0;
+      for (let count; got < data.length && (count = fs.readSync(fd, data, got, data.length - got, got)) > 0;) got += count;
+      if (got !== data.length) continue;
       const info = inspect(data);
       if (!info) continue;
       const now = new Date();
@@ -73,6 +75,11 @@ function store(key, data) {
 function trim(budget) {
   let names;
   try { ensureDir(); names = fs.readdirSync(DIR).filter(name => NAME.test(name)); } catch (_) { return; }
+  // Half-written copies of a host that was killed.
+  for (const name of fs.readdirSync(DIR)) {
+    if (!/^\.[a-f0-9]{64}\.[a-f0-9]{16}$/.test(name)) continue;
+    try { if (Date.now() - fs.lstatSync(path.join(DIR, name)).mtimeMs > 60000) fs.unlinkSync(path.join(DIR, name)); } catch (_) {}
+  }
   const files = names.flatMap(name => { try { const stat = fs.lstatSync(path.join(DIR, name)); return stat.isFile() ? [{ name, size: stat.size, at: stat.mtimeMs }] : []; } catch (_) { return []; } });
   let total = files.reduce((sum, file) => sum + file.size, 0);
   for (const file of files.sort((a, b) => a.at - b.at)) {

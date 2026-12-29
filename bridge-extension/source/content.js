@@ -24,6 +24,17 @@
   }
   const heyProvider = location.hostname === 'app.hey.com' ? globalThis.MailboxHeyProvider : null;
 
+  // After an extension update the page keeps this copy next to the new one.
+  // It can no longer talk to the extension, so it stops watching the page.
+  function connected() {
+    if (chrome.runtime?.id) return true;
+    observer.disconnect();
+    clearInterval(beat);
+    clearTimeout(timer);
+    clearTimeout(bodyTimer);
+    return false;
+  }
+  function tell(message) { if (connected()) try { chrome.runtime.sendMessage(message); } catch (_) {} }
   function text(node) { return node ? (node.innerText || node.textContent || '').trim() : ''; }
   function notificationPermission() {
     const value = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
@@ -90,7 +101,7 @@
     if (!force && signature === lastSnapshotSignature && Date.now() - lastSnapshotAt < 25000) return;
     lastSnapshotSignature = signature;
     lastSnapshotAt = Date.now();
-    chrome.runtime.sendMessage({ type: 'mailbox-snapshot', data });
+    tell({ type: 'mailbox-snapshot', data });
   }
   function snapshotInbox(force) {
     if (heyProvider) {
@@ -153,10 +164,11 @@
     const signature = JSON.stringify({ threadId: data.threadId, complete: data.complete, messages: data.messages });
     if (signature === lastBodySignature) return;
     lastBodySignature = signature;
-    chrome.runtime.sendMessage({ type: 'mailbox-thread-body', data });
+    tell({ type: 'mailbox-thread-body', data });
   }
   let forceNext = false;
   function publish(force = false) {
+    if (!connected()) return;
     forceNext = forceNext || force === true;
     clearTimeout(timer);
     timer = setTimeout(() => { const forced = forceNext; forceNext = false; snapshotInbox(forced); publishConversation(); }, 250);
@@ -203,9 +215,10 @@
     }
   });
   // Typing in a compose or reply box changes nothing Mailbox reads.
-  new MutationObserver(records => { if (!records.every(record => insideCompose(record.target))) publish(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-expanded'] });
+  const observer = new MutationObserver(records => { if (!records.every(record => insideCompose(record.target))) publish(); });
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-expanded'] });
   window.addEventListener('hashchange', () => { lastBodySignature = ''; publish(); });
   document.addEventListener('turbo:load', () => { lastBodySignature = ''; publish(); });
+  const beat = setInterval(() => publish(true), 30000);
   publish(true);
-  setInterval(() => publish(true), 30000);
 })();
