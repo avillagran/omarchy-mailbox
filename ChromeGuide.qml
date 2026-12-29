@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
@@ -22,7 +23,7 @@ Item {
   property bool loaded: false
   property bool connected: false
   readonly property bool finished: root.loaded && root.connected
-  readonly property int currentStep: !root.chromeOpened && !root.developerMode && !root.loaded ? 1 : !root.developerMode && !root.loaded ? 2 : !root.loaded ? 3 : !root.connected ? 4 : 5
+  readonly property int currentStep: !root.chromeOpened && !root.loaded ? 1 : !root.developerMode && !root.loaded ? 2 : !root.loaded ? 3 : !root.connected ? 4 : 5
 
   function t(key) { return root.panel ? root.panel.t(key) : key }
   function show() {
@@ -32,7 +33,28 @@ Item {
   }
   function openChrome(page) {
     Quickshell.execDetached(["node", root.openBin, "--chrome", page])
-    if (page === "extensions") root.chromeOpened = true
+    if (page === "extensions") { root.chromeOpened = true; ownTab.tries = 0; ownTab.restart() }
+  }
+  // Chrome refuses to open its Extensions page for another program, so the
+  // helper opens a local page and copies the address. Once that very tab is in
+  // front, type the address there; otherwise the page says which keys to press.
+  function isOwnTab(toplevel) { return !!toplevel && /^google-chrome/i.test(toplevel.appId || "") && String(toplevel.title || "").startsWith("Mailbox → chrome://extensions") }
+  Timer {
+    id: ownTab
+    property int tries: 0
+    interval: 150
+    repeat: true
+    onTriggered: {
+      if (root.isOwnTab(ToplevelManager.activeToplevel)) {
+        stop()
+        Quickshell.execDetached(["wtype", "-M", "ctrl", "l", "-m", "ctrl", "-s", "80", "chrome://extensions", "-k", "Return"])
+        return
+      }
+      tries++
+      if (tries > 40) { stop(); return }
+      var own = ToplevelManager.toplevels.values.find(root.isOwnTab)
+      if (own) own.activate()
+    }
   }
 
   Process {
@@ -136,8 +158,8 @@ Item {
       StepCard {
         number: 1
         title: root.t("Open Extensions in Chrome")
-        detail: root.t("Chrome opens a new tab: paste with Ctrl+V and press Enter.")
-        done: root.chromeOpened || root.developerMode || root.loaded
+        detail: root.t("Mailbox takes you there. If the page does not change by itself, press the keys it shows.")
+        done: root.chromeOpened || root.loaded
         Button { text: root.t("Open Chrome"); iconText: "󰊯"; bordered: true; onClicked: root.openChrome("extensions") }
       }
       StepCard {

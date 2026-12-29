@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync, spawn } = require('child_process');
+const { pathToFileURL } = require('url');
 
 const extensionPath = path.resolve(__dirname, '..', 'bridge-extension', 'source');
 
@@ -46,8 +47,9 @@ async function launchBrowser(desktopFile, url) {
 // Fixed destinations only; the panel never passes a URL through.
 const PAGES = {
   // Chrome rewrites chrome://extensions passed by an external launcher to a new
-  // tab, so open the browser and leave the address on the clipboard to paste.
-  extensions: { url: 'about:blank', copy: 'chrome://extensions' },
+  // tab, so open a local page that says which keys to press, with the address
+  // on the clipboard. Its title lets the guide recognize that very tab.
+  extensions: { url: pathToFileURL(path.resolve(extensionPath, '..', 'open-extensions.html')).href, copy: 'chrome://extensions' },
   gmail: { url: 'https://mail.google.com/mail/' },
   hey: { url: 'https://app.hey.com/' },
 };
